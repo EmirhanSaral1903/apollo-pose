@@ -20,7 +20,7 @@ from apollo_pose.localize import load_photo, localize, solve
 from apollo_pose.terrain import Terrain
 
 RAW = Path("data/raw")
-TILT = {"0845": 25, "1415": 25, "1520": 40}      # from the archive's frame pages
+TILT = {"0845": 25, "1415": 25, "1520": 40, "1400": 25, "2555": 40, "2570": 40}      # from the archive's frame pages
 FIXED_SUN = (315.0, 45.0)                        # usual map hillshade
 
 

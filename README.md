@@ -14,11 +14,14 @@ Program fotoğrafı ve çekim saatini alır, 1350 × 900 km'lik bir bölgenin ta
 
 | Ölçüm | Sonuç |
 |---|---|
-| Konum ipucu olmadan bulunan gerçek kare | **15 / 15** (12 dik, 3 eğik; Güneş 19-71°) |
+| **Kör test:** yöntem dondurulduktan sonra rastgele seçilen kareler | **9 / 10** bulundu, yanlış konum yok (7 dik, 3 eğik; Güneş 57-80°) |
+| Geliştirme kareleri, konum ipucu olmadan | 15 / 15 (12 dik, 3 eğik; Güneş 19-71°) |
 | Sentetik fotoğraflarda konum hatası (24 deneme) | medyan **11 m**, en kötü 37 m |
 | Gerçek dik karelerde lazer altimetreyle fark (4 kare) | medyan 61 m, en kötü 84 m |
-| Eşleşmelerin iki ayrı yarısından çıkan konumların farkı | medyan 28 m, en kötü 470 m |
-| 1971 yörünge kaydıyla fark | 0,9-2,0 km |
+| Eşleşmelerin iki ayrı yarısından çıkan konumların farkı | geliştirme: medyan 28 m, en kötü 470 m; kör: medyan 93 m, en kötü 369 m |
+| 1971 yörünge kaydıyla fark | geliştirme: 0,9-2,0 km; kör: 1,3-2,7 km |
+
+**Kör test nasıl yapıldı?** `3c74b4f` sürümünden sonra algoritmaya dokunulmadı. Karoya düşen, daha önce kullanılmamış 16 aday kareden 10'u sabit tohumla rastgele çekildi. Bulunamayan tek kare (AS15-M-2570) 40° eğik, soluk ve düşük kontrastlı; program 60 olan eşleşme eşiğine ulaşamadığı (42) için sonucu reddetti. Reddedilen konum aslında doğru yerdeydi (1971 kaydına 1,2 km), ama eşik sonuca bakılarak değiştirilmedi.
 
 **Güneş yönü neden önemli?** Arazi çekim anındaki Güneş yerine alışılmış sabit harita ışığıyla aydınlatılınca 12 dik kareden yalnızca 4'ü bulunuyor; doğru Güneş ile 12'si de.
 
@@ -26,7 +29,7 @@ Kare kare tablo: [results/README.md](results/README.md)
 
 ### 1971 yörünge kaydı neden "doğru cevap" değil?
 
-NASA'nın o dönemki yörünge tablosu kendi belirsizliğini yaklaşık 2 km olarak veriyor. Aradaki fark da bu aralıkta ve çoğunlukla aynı yönde: ortalama 1,1 km batı ve 0,8 km kuzey. Bu, eski ve yeni Ay koordinat sistemleri arasında sistematik bir kayma olduğunu düşündürüyor. Bu yüzden doğruluk ayrıca lazer altimetre, yarı-yarıya tutarlılık ve sentetik fotoğraflarla ölçüldü.
+NASA'nın o dönemki yörünge tablosu kendi belirsizliğini yaklaşık 2 km olarak veriyor. Aradaki fark da bu düzeyde ve çoğunlukla aynı yönde: geliştirme karelerinde ortalama 1,1 km batı ve 0,8 km kuzey, kör testte 1,3 km batı ve 0,5 km kuzey. Bu, eski ve yeni Ay koordinat sistemleri arasında sistematik bir kayma olduğunu düşündürüyor. Bu yüzden doğruluk ayrıca lazer altimetre, yarı-yarıya tutarlılık ve sentetik fotoğraflarla ölçüldü.
 
 ### NASA tablosunda bulunan hata
 
@@ -47,7 +50,7 @@ Kamera modeli Apollo 15 cihaz çekirdeğinden gelir: 76,054 mm odak uzaklığı,
 python -m venv .venv
 .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -e ".[test]"
-python scripts/download_data.py   # yaklaşık 390 MB
+python scripts/download_data.py   # yaklaşık 530 MB
 ```
 
 ```
@@ -69,7 +72,8 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 
 ## Sınırlar
 
-- Yalnızca 0-30° K, 0-45° D karosu ve bu karoya düşen 15 kare denendi. Yöntem bu kareler üzerinde geliştirildi; ayrı bir kör test seti yok.
+- Yalnızca 0-30° K, 0-45° D karosu ve bu karoya düşen 25 Apollo 15 karesi denendi. Kör test de aynı bölgeden; başka bölgeler ve görevler denenmedi.
+- Kör test karelerinde geçerli lazer ölçümü olmadığı için konumları yalnızca 1971 kaydı ve iç tutarlılıkla doğrulandı.
 - Çekim saati ve eğik karelerde yaklaşık kamera eğimi girdi olarak veriliyor.
 - Eğik karelerde belirsizlik daha yüksek. AS15-M-1415'te eşleşmelerin iki yarısı 470 m farklı konum veriyor; 0845'te menzil lazer ölçümünden 1,3 km farklı ve nedeni araştırılmadı.
 - Hasselblad gibi elde çekilmiş fotoğraflar desteklenmiyor.
