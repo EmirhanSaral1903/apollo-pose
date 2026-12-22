@@ -70,6 +70,42 @@ Ten frames drawn at random (seed 1972) from 15 candidates in 0-30° S, 135-180°
 - Laser altimeter, vertical frames (7): median |difference| 192 m, worst 465 m
 - Offset from the NASA orbit, east/north/up: mean [-2.24, 0.29, 0.13] km, spread [0.49, 0.4, 0.48] km
 
+## Whole-Moon search, 60° S to 60° N
+
+No hint of the region. Rank: place of the true position among the search candidates. Wrong: most matches reached by any candidate in a wrong place (60 are needed).
+
+| Frame | Tilt | Rank | Matches | Wrong | NASA orbit (km) | Time (s) |
+|---|---|---|---|---|---|---|
+| AS15-M-0395 | 0° | 1 | 327 | 0 | 1.93 | 53 |
+| AS15-M-0410 | 0° | 1 | 487 | 0 | 1.73 | 63 |
+| AS15-M-0560 | 0° | 1 | 211 | 0 | 2.00 | 66 |
+| AS15-M-0575 | 0° | 2 | 184 | 0 | 1.90 | 43 |
+| AS15-M-0980 | 0° | 1 | 264 | 0 | 1.58 | 66 |
+| AS15-M-1115 | 0° | 1 | 204 | 0 | 1.30 | 54 |
+| AS15-M-1130 | 0° | 1 | 231 | 0 | 1.43 | 45 |
+| AS15-M-1670 | 0° | 1 | 90 | 0 | 1.59 | 82 |
+| AS15-M-1805 | 0° | 1 | 212 | 0 | 1.49 | 51 |
+| AS15-M-1940 | 0° | 1 | 254 | 0 | 2.69 | 49 |
+| AS15-M-2015 | 0° | 1 | 189 | 0 | 1.44 | 43 |
+| AS15-M-2030 | 0° | 1 | 100 | 0 | 1.27 | 41 |
+| AS15-M-2045 | 0° | 1 | 238 | 0 | 1.08 | 49 |
+| AS15-M-2150 | 0° | 1 | 171 | 0 | 1.69 | 44 |
+| AS15-M-2285 | 0° | 1 | 163 | 0 | 1.58 | 43 |
+| AS15-M-2300 | 0° | 1 | 114 | 0 | 1.58 | 79 |
+| AS15-M-2420 | 0° | 1 | 296 | 0 | 1.59 | 84 |
+| AS15-M-2435 | 0° | 1 | 149 | 0 | 1.38 | 47 |
+| AS15-M-2690 | 0° | 1 | 240 | 0 | 1.62 | 87 |
+| AS17-M-0201 | 0° | 1 | 395 | 0 | 1.83 | 69 |
+| AS17-M-0354 | 0° | 1 | 617 | 0 | 2.74 | 56 |
+| AS17-M-0677 | 0° | 1 | 788 | 0 | 2.00 | 47 |
+| AS17-M-0694 | 0° | 1 | 815 | 0 | 2.35 | 67 |
+| AS17-M-1119 | 0° | 1 | 838 | 0 | 2.47 | 80 |
+| AS17-M-1697 | 0° | 1 | 791 | 0 | 2.89 | 80 |
+| AS17-M-1714 | 0° | 1 | 813 | 0 | 2.93 | 139 |
+
+- Located: 26/26, of which within 5 km of the NASA orbit: 26
+- Most matches in a wrong place: 0
+
 ## Does the Sun direction matter?
 
 Same vertical frames, terrain lit from the usual map direction (azimuth 315°, elevation 45°).

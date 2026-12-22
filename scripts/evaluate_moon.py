@@ -40,6 +40,8 @@ def run(mission, name, moon, detail, every):
                ok=won >= MIN_MATCHES, inliers=won,
                rank=near.index(True) + 1 if any(near) else None, tried=len(tried),
                ncc=[round(c.score, 4) for c, _ in tried],
+               candidates=[[*np.round(c.llh[:2], 3).tolist(), r.inliers if r else 0]
+                           for c, r in tried],
                best_wrong_inliers=max(wrong, default=0))
     if p:
         out.update(llh=list(p.llh), C=p.C.tolist(), R=p.R.tolist(), rms_px=p.rms_px,

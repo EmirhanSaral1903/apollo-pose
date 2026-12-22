@@ -4,15 +4,34 @@
 
 *Recovers the 3D position and orientation of the Apollo 15 and 17 Metric Cameras from a single photo, by matching it against LRO/Kaguya terrain rendered under the Sun direction at capture time. No position prior, no trained model.*
 
-Program fotoğrafı ve çekim saatini alır, 1350 × 900 km'lik bir bölgenin tamamını arar ve enlem, boylam, irtifa ile bakış yönünü verir.
+Program fotoğrafı ve çekim saatini alır, 60° güney ile 60° kuzey arasındaki **bütün Ay yüzeyini** arar ve enlem, boylam, irtifa ile bakış yönünü verir. GPU yoksa 1350 × 900 km'lik bir bölgeyi işlemciyle de arayabilir.
 
-**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/#17) görün; fotoğrafların araziye nasıl oturduğunu izleyin.
+**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/#17) görün; fotoğrafların araziye nasıl oturduğunu ya da [tüm Ay'da aramanın](https://emirhansaral1903.github.io/apollo-pose/#ay) doğru yeri nasıl bulduğunu izleyin.
 
 ![Fotoğraf, bulunan konumdan render ve dama tahtası karşılaştırması](docs/overlay.jpg)
 
 *Solda 1971 fotoğrafı, ortada bulunan konumdan render edilen arazi, sağda ikisi dama tahtası gibi iç içe. Son satırda 40° eğik bir kare: Ay ufku ve uzay aracının bir parçası da görünüyor.*
 
 ## Sonuçlar
+
+### Tüm Ay'da arama
+
+Hangi bölgeye bakılacağı söylenmeden, 60° G - 60° K arasında (Ay yüzeyinin %87'si) aranan dik kareler:
+
+| | Apollo 15 geliştirme | Apollo 15 test | Apollo 17 test (arka yüz) |
+|---|---|---|---|
+| Doğru bulunan | 12 / 12 | **7 / 7** | **7 / 7** |
+| Doğru yerin 30 aday içindeki sırası | 1. (birinde 2.) | hep 1. | hep 1. |
+| Uyuşan nokta sayısı (eşik 60) | 90-487 | 100-296 | 395-838 |
+| NASA yörünge kaydıyla fark | 1,1-2,0 km | 1,3-2,7 km | 1,8-2,9 km |
+
+Doğru yer dışında denenen 754 adayın hiçbiri başka bir yerde tutarlı çözüm üretmedi. Kare başına süre dizüstü RTX 4060 ile çoğunlukla 1 dakika civarında.
+
+Arama ızgarası yalnızca Apollo 15 geliştirme karelerine bakılarak seçildi ve test kareleri çözülmeden donduruldu (`e4c92a7`). Test kareleri bölge içi aramada daha önce çözüldüğü için bu, yeni bir kör test değildir. Yanlış adaylar yalnızca küresel haritayla (237 m/piksel) elenir; bölgenin ayrıntılı haritası varsa kazanan konum onunla inceltilir.
+
+**Eğik kareler:** 9 eğik karenin tüm Ay testi sürüyor. Hızlı ızgara 25° eğik iki geliştirme karesini kaçırdığı için bunlarda daha sık bir ızgara kullanılıyor (kare başına 8-10 dakika).
+
+### Bölge içinde arama
 
 | | Apollo 15 geliştirme | Apollo 15 kör test | Apollo 17 kör test |
 |---|---|---|---|
@@ -48,7 +67,7 @@ Her satır konumu iki ayrı biçimde veriyor. Bunlar Apollo 15'te 2072 satırın
 
 1. **Güneş yönü.** Çekim saatinden hesaplanır. Aynı krater farklı ışıkta bambaşka göründüğü için arazi, fotoğrafın çekildiği andaki Güneş ile aydınlatılır.
 2. **Render.** Gölgeleme ve düşen gölgelere ek olarak dik yamaçlar daha parlak çizilir. Güneş yükselince gölgeler kaybolur ve geriye asıl bu parlaklık kalır.
-3. **Bölgesel arama.** Binlerce yön ve irtifa kombinasyonunun her biri, Ay'ın eğriliği hesaba katılarak haritaya izdüşürülür ve FFT ile tüm bölgede aranır.
+3. **Arama.** Binlerce yön ve irtifa kombinasyonunun her biri, Ay'ın eğriliği hesaba katılarak haritaya izdüşürülür ve FFT ile bölgede ya da gündüz tarafındaki bütün Ay'da aranır.
 4. **İnce ayar.** Bulunan konumdan perspektif görüntü üretilir, krater gibi belirgin noktalar fotoğrafla eşleştirilir ve poz PnP + RANSAC + en küçük karelerle çözülür. Bu, artan çözünürlükte dört kez tekrarlanır.
 
 Odak uzaklığı, görüş açısı ve radyal bozulma her görevin kendi cihaz çekirdeğinden gelir (`apollo_pose/missions.py`).
@@ -61,11 +80,16 @@ python -m venv .venv
 pip install -e ".[test]"
 python scripts/download_data.py                # Apollo 15, yaklaşık 530 MB
 python scripts/download_data.py --mission 17   # Apollo 17, yaklaşık 310 MB
+
+# Tüm Ay'da arama için (NVIDIA GPU önerilir)
+pip install torch --index-url https://download.pytorch.org/whl/cu126
+python scripts/download_data.py --moon         # küresel harita, 495 MB
 ```
 
 ```
 python -m apollo_pose data/raw/AS15-M-0410_MED.png --time 1971-07-31T02:11:11
 python -m apollo_pose data/raw/AS17-M-0694_MED.png --time 1972-12-12T16:53:20 --mission 17
+python -m apollo_pose data/raw/AS17-M-0694_MED.png --time 1972-12-12T16:53:20 --mission 17 --moon
 ```
 
 Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
@@ -76,6 +100,7 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 | `python scripts/evaluate.py --blind --out results/blind.json` | Apollo 15 kör testi |
 | `python scripts/evaluate.py --mission 17 --blind --out results/apollo17.json` | Apollo 17 kör testi |
 | `python scripts/evaluate.py --sun fixed` | Aynısını sabit harita ışığıyla yapar |
+| `python scripts/evaluate_moon.py --all` | Kareleri bölge ipucu olmadan tüm Ay'da arar |
 | `python scripts/synthetic.py` | Cevabı bilinen sentetik fotoğraflarda hatayı ölçer |
 | `python scripts/report.py` | `results/README.md` dosyasını üretir |
 | `python scripts/build_demo.py` | 3B görüntüleyicinin verisini üretir |
@@ -85,9 +110,9 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 
 ## Sınırlar
 
-- İki görev ve iki bölge denendi (0-30° K, 0-45° D ve 0-30° G, 135-180° D). Aranacak bölgenin karosu elle seçiliyor; tüm Ay'da arama yok.
+- Denenen fotoğraflar iki görevden ve iki bölgeden (0-30° K, 0-45° D ve 0-30° G, 135-180° D). Arama tüm Ay'da yapılsa da başka bölgelerde çekilmiş karelerle sınanmadı.
 - Kutuplar desteklenmiyor, arazi modeli 60° enlemde bitiyor.
-- Çekim saati ve eğik karelerde yaklaşık kamera eğimi girdi olarak veriliyor.
+- Çekim saati, görevin irtifa aralığı ve eğik karelerde yaklaşık kamera eğimi girdi olarak veriliyor.
 - Eğik karelerde belirsizlik daha yüksek. AS15-M-1415'te eşleşmelerin iki yarısı 470 m farklı konum veriyor; 0845'te menzil lazer ölçümünden 1,3 km farklı.
 - Engebeli arazide lazerle fark yüzlerce metreye çıkıyor. Olası neden lazerin kamera ekseninden 1-1,5° farklı bir noktaya bakması; ancak bu, kareler tek tek dışarıda bırakılarak sınandığında doğrulanamadı.
 - Hasselblad gibi elde çekilmiş fotoğraflar desteklenmiyor.

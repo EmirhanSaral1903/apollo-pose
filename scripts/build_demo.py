@@ -1,4 +1,4 @@
-"""Build docs/data15.js and docs/data17.js for the 3D viewer and docs/overlay.jpg for the README."""
+"""Build the 3D viewer's data (docs/data15.js, data17.js, datamoon.js) and docs/overlay.jpg."""
 import argparse
 import base64
 import json
@@ -9,9 +9,10 @@ import cv2
 import numpy as np
 
 from apollo_pose import ephemeris
-from apollo_pose.geometry import sun_direction
+from apollo_pose.geometry import MOON_R, sun_direction
 from apollo_pose.localize import load_photo
 from apollo_pose.missions import MISSIONS
+from apollo_pose.moon import GLOBAL_DEM, Moon
 from apollo_pose.terrain import Terrain
 
 RAW, DOCS = Path("data/raw"), Path("docs")
@@ -61,6 +62,38 @@ def build(mission):
     return res, t
 
 
+def build_moon():
+    """Globe texture and, per frame, every candidate of the whole-Moon search."""
+    res = json.loads((Path("results") / "moon.json").read_text())
+    dn = Moon.load(RAW / GLOBAL_DEM).levels[64]
+    h = cv2.resize(np.asarray(dn, np.float32) * 0.5e-3, (5760, 1920), interpolation=cv2.INTER_AREA)
+    t = Terrain(h, 60.0, -180.0, 16)
+    # Lit from the local west everywhere, so relief shows at every longitude.
+    lat = np.radians(t.lat(np.arange(1920)))[:, None]
+    cell = np.radians(1 / 16) * MOON_R
+    gx = cv2.Sobel(h, cv2.CV_32F, 1, 0, scale=1 / 8) / (cell * np.maximum(np.cos(lat), .5))
+    gy = cv2.Sobel(h, cv2.CV_32F, 0, 1, scale=1 / 8) / cell
+    img = 128 + 20 * np.clip(h, -6, 8) / 3 + 420 * np.clip(gx * .8 + gy * .5, -.3, .3)
+    tex = cv2.resize(np.uint8(np.clip(img, 0, 255)), (4096, 1365), interpolation=cv2.INTER_AREA)
+    frames = []
+    for r in res:
+        m = MISSIONS[r["mission"]]
+        key = f"{m.prefix}-M-{r['frame']}"
+        when = ephemeris.load(RAW / m.ephemeris)[key]["time"]
+        n = [c[2] for c in r["candidates"]]
+        f = dict(id=key, sunv=np.round(sun_direction(when), 5).tolist(), ok=r["ok"],
+                 win=int(np.argmax(n)) if r["ok"] else -1, cands=r["candidates"])
+        if r["ok"]:
+            f.update(R=np.round(r["R"], 7).tolist(), C=np.round(r["C"], 3).tolist(),
+                     llh=np.round(r["llh"], 4).tolist(), inliers=max(n),
+                     eph=float(np.linalg.norm(r["diff_enu_km"])))
+        frames.append(f)
+    out = DOCS / "datamoon.js"
+    out.write_text("(window.DATA??={}).moon=" + json.dumps(
+        dict(texture=jpg(tex, 72), frames=frames), separators=(",", ":")))
+    print(f"Moon: {len(frames)} frames, {out.stat().st_size // 1024} kB", flush=True)
+
+
 def figure(res, t):
     mid = t.coarser(2)
     # README figure: photo next to the terrain rendered from the recovered pose.
@@ -88,8 +121,15 @@ def figure(res, t):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--mission", type=int, choices=SETS, help="default: both")
-    only = ap.parse_args().mission
+    ap.add_argument("--moon", action="store_true", help="only the whole-Moon view")
+    a = ap.parse_args()
+    if a.moon:
+        build_moon()
+        raise SystemExit
+    only = a.mission
     for k in [only] if only else SETS:
         made = build(k)
         if k == 15:
             figure(*made)
+    if not only and (Path("results") / "moon.json").exists():
+        build_moon()
