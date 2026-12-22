@@ -6,7 +6,7 @@
 
 Program fotoğrafı ve çekim saatini alır, 1350 × 900 km'lik bir bölgenin tamamını arar ve enlem, boylam, irtifa ile bakış yönünü verir.
 
-**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Kameraları Ay üzerinde görün, fotoğrafların araziye nasıl oturduğunu izleyin.
+**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/#17) görün; fotoğrafların araziye nasıl oturduğunu izleyin.
 
 ![Fotoğraf, bulunan konumdan render ve dama tahtası karşılaştırması](docs/overlay.jpg)
 
