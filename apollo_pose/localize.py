@@ -7,10 +7,11 @@ import numpy as np
 from scipy.fft import fft2, ifft2, next_fast_len
 from scipy.optimize import least_squares
 
-from .geometry import (FOCAL_MM, MOON_R, Camera, enu, nadir_rotation, to_llh,
+from .geometry import (MOON_R, Camera, enu, nadir_rotation, to_llh,
                        to_xyz, undistort_map)
+from .missions import MISSIONS
 
-FRAME_MM = 2 * FOCAL_MM * np.tan(np.radians(73.774 / 2))   # kernel field of view
+MIN_MATCHES = 60           # below this a result is reported as unreliable
 
 
 @dataclass
@@ -29,14 +30,15 @@ class Pose:
         return tuple(float(v) for v in to_llh(self.C))
 
 
-def load_photo(path, width=2024):
+def load_photo(path, width=2024, mission=MISSIONS[15]):
     """Undistorted greyscale photo and its pinhole camera."""
     img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
     if img is None:
         raise FileNotFoundError(path)
     h, w = img.shape
-    cam = Camera(FOCAL_MM / FRAME_MM * w, (w - 1) / 2, (h - 1) / 2, w, h)
-    img = cv2.remap(img, *undistort_map(cam), cv2.INTER_LINEAR)
+    f = w / (2 * np.tan(np.radians(mission.fov_deg / 2)))
+    cam = Camera(f, (w - 1) / 2, (h - 1) / 2, w, h)
+    img = cv2.remap(img, *undistort_map(cam, mission.focal_mm, mission.radial), cv2.INTER_LINEAR)
     small = cam.scaled(width)
     return cv2.resize(img, (small.w, small.h), interpolation=cv2.INTER_AREA), small
 
@@ -91,7 +93,7 @@ class Conic:
 
     def convergence(self, lon):
         """Heading of the grid's 'up' direction, degrees east of north."""
-        return -self.n * (lon - self.lon0)
+        return self.n * (lon - self.lon0)
 
 
 def search_region(photo, cam, terrain, sun, tilt=0, km=0.6, altitudes=(98, 121),

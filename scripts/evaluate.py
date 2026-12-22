@@ -16,11 +16,11 @@ import numpy as np
 
 from apollo_pose import ephemeris
 from apollo_pose.geometry import Camera, enu, sun_direction, to_llh
-from apollo_pose.localize import load_photo, localize, solve
+from apollo_pose.localize import MIN_MATCHES, load_photo, localize, solve
+from apollo_pose.missions import MISSIONS
 from apollo_pose.terrain import Terrain
 
 RAW = Path("data/raw")
-TILT = {"0845": 25, "1415": 25, "1520": 40, "1400": 25, "2555": 40, "2570": 40}      # from the archive's frame pages
 FIXED_SUN = (315.0, 45.0)                        # usual map hillshade
 
 
@@ -31,11 +31,12 @@ def boresight_range(terrain, pose):
 
 
 def run(job):
-    name, sun_mode = job
+    mission, name, sun_mode = job
+    m = MISSIONS[mission]
     cv2.setNumThreads(3)
-    eph = ephemeris.load(RAW / "as15_metriccam_state_vectors.csv")[f"AS15-M-{name}"]
-    terrain = Terrain.load(RAW / "sldem2015_512_00n_30n_000_045.jp2")
-    photo, cam = load_photo(RAW / f"AS15-M-{name}_MED.png")
+    eph = ephemeris.load(RAW / m.ephemeris)[f"{m.prefix}-M-{name}"]
+    terrain = Terrain.load(RAW / m.dem)
+    photo, cam = load_photo(RAW / f"{m.prefix}-M-{name}_MED.png", mission=m)
     true_sun = sun_direction(eph["time"])
     sun = true_sun
     if sun_mode == "fixed":
@@ -43,13 +44,14 @@ def run(job):
         sun = np.array([np.sin(az) * np.cos(el), np.cos(az) * np.cos(el),
                         np.sin(el)]) @ enu(15, 22.5)
     t0 = time.time()
-    p = localize(photo, cam, terrain, sun, tilt=TILT.get(name, 0))
+    p = localize(photo, cam, terrain, sun, tilt=m.tilt.get(name, 0),
+                 altitudes=m.altitudes)
     lat, lon, alt = (float(v) for v in to_llh(eph["C"]))
-    out = dict(frame=name, sun=sun_mode, table_error=eph["table_error"], tilt=TILT.get(name, 0), seconds=time.time() - t0,
+    out = dict(frame=name, sun=sun_mode, table_error=eph["table_error"], tilt=m.tilt.get(name, 0), seconds=time.time() - t0,
                time=eph["time"].isoformat(), ref=[lat, lon, alt],
                sun_elevation=float(np.degrees(np.arcsin(enu(lat, lon)[2] @ true_sun))),
                ok=False)
-    if p is None or p.inliers < 60:
+    if p is None or p.inliers < MIN_MATCHES:
         out["inliers"] = p.inliers if p else 0
         return out
     la, lo, h = p.llh
@@ -70,15 +72,18 @@ def run(job):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("frames", nargs="*")
+    ap.add_argument("frames", nargs="*", help="default: the development frames")
+    ap.add_argument("--mission", type=int, choices=MISSIONS, default=15)
+    ap.add_argument("--blind", action="store_true", help="use the blind-test frames")
     ap.add_argument("--sun", choices=["true", "fixed"], default="true")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args()
-    frames = a.frames or sorted(p.name[7:11] for p in RAW.glob("AS15-M-*_MED.png"))
+    m = MISSIONS[a.mission]
+    frames = a.frames or (m.blind if a.blind else m.frames).split()
     res = []
     with ProcessPoolExecutor(a.workers) as ex:
-        for r in ex.map(run, [(f, a.sun) for f in frames]):
+        for r in ex.map(run, [(a.mission, f, a.sun) for f in frames]):
             res.append(r)
             if r["ok"]:
                 d = np.linalg.norm(r["diff_enu_km"])

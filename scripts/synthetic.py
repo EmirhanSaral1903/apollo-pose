@@ -13,7 +13,8 @@ import numpy as np
 
 from apollo_pose.geometry import (Camera, enu, nadir_rotation, rotation_error_deg,
                                   to_xyz)
-from apollo_pose.localize import FOCAL_MM, FRAME_MM, Pose, refine
+from apollo_pose.localize import Pose, refine
+from apollo_pose.missions import MISSIONS
 from apollo_pose.terrain import Terrain
 
 DEM = "data/raw/sldem2015_512_00n_30n_000_045.jp2"
@@ -31,7 +32,7 @@ def run(i):
     cv2.setNumThreads(3)
     rng = np.random.default_rng([15, i])
     w = 1500
-    cam = Camera(FOCAL_MM / FRAME_MM * w, (w - 1) / 2, (w - 1) / 2, w, w)
+    cam = Camera(w / (2 * np.tan(np.radians(MISSIONS[15].fov_deg / 2))), (w - 1) / 2, (w - 1) / 2, w, w)
     el = [20, 35, 50, 65][i % 4]
     lat, lon, alt = rng.uniform(6, 24), rng.uniform(6, 39), rng.uniform(100, 118)
     a = np.radians(el)

@@ -26,7 +26,7 @@ def load(path):
                 out[r["image_name"]] = dict(
                     time=datetime.fromisoformat(r["utc_time_str"]),
                     C=nadir if bad else C, table_error=bool(bad),
-                    sigma=np.array([float(r[f"sigma_{a}"]) for a in "xyz"]),
+                    sigma=np.array([float(r[f"sigma_{a}"] or "nan") for a in "xyz"]),
                     heading=float(r["heading"]),
                     slant=slant)
             except ValueError:

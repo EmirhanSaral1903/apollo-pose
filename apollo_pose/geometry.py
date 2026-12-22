@@ -11,9 +11,6 @@ import cv2
 import numpy as np
 
 MOON_R = 1737.4            # km, SLDEM2015 reference sphere
-FOCAL_MM = 76.054          # Apollo 15 Metric Camera instrument kernel
-# Radial distortion (mm^-2, mm^-4, mm^-6), Apollo 15 Metric addendum kernel.
-RADIAL = (-0.13361854e-5, 0.52261757e-9, -0.50728336e-13)
 
 
 def to_xyz(lat, lon, h=0.0):
@@ -79,15 +76,15 @@ class Camera:
                          self.f * q[..., 1] / q[..., 2] + self.cy], -1)
 
 
-def undistort_map(cam):
+def undistort_map(cam, focal_mm, radial):
     """cv2.remap maps producing an ideal pinhole image from the film image."""
-    mm = FOCAL_MM / cam.f
+    mm = focal_mm / cam.f
     x, y = np.meshgrid((np.arange(cam.w) - cam.cx) * mm,
                        (np.arange(cam.h) - cam.cy) * mm)
     xd, yd = x.copy(), y.copy()
     for _ in range(4):           # invert ideal = film * (1 + k1 r2 + ...)
         r2 = xd ** 2 + yd ** 2
-        g = 1 + r2 * (RADIAL[0] + r2 * (RADIAL[1] + r2 * RADIAL[2]))
+        g = 1 + r2 * (radial[0] + r2 * (radial[1] + r2 * radial[2]))
         xd, yd = x / g, y / g
     return ((xd / mm + cam.cx).astype(np.float32),
             (yd / mm + cam.cy).astype(np.float32))

@@ -7,7 +7,7 @@ import pytest
 
 from apollo_pose.geometry import (Camera, enu, nadir_rotation, rotation_error_deg,
                                   sun_direction, to_llh, to_xyz)
-from apollo_pose.localize import Pose, localize, refine, solve
+from apollo_pose.localize import Conic, Pose, localize, refine, solve
 from apollo_pose.terrain import Terrain, area_mean
 
 CAM = Camera(665.0, 499.5, 499.5, 1000, 1000)
@@ -118,3 +118,18 @@ def test_downsampling_does_not_shift_terrain():
     lat, lon = half.lat([10, 20]), half.lon([5, 25])
     grids = [t.sample(t.h.astype(np.float32), lat, lon) for t in (fine, half)]
     assert grids[1] == pytest.approx(grids[0], abs=.6)
+
+
+@pytest.mark.parametrize("lat_max, lon_min", [(30, 0), (0, 135), (-30, 90)])
+def test_conic_grid_in_both_hemispheres(lat_max, lon_min):
+    tile = Terrain(np.zeros((300, 450), np.float32), lat_max, lon_min, 10)
+    g = Conic(tile, 1.0)
+    lat, lon = lat_max - np.array([5., 15, 25]), lon_min + np.array([4., 20, 41])
+    x, y = g.forward(lat, lon)
+    back = g.latlon((y - g.y0) / g.km, (x - g.x0) / g.km)
+    assert back[0] == pytest.approx(lat) and back[1] == pytest.approx(lon)
+    # A step north on the ground, seen on the grid (x east, y south).
+    dx, dy = np.subtract(g.forward(lat + .01, lon), (x, y))
+    up_heading = -np.degrees(np.arctan2(dx, -dy))        # grid up, east of north
+    assert g.convergence(lon) == pytest.approx(up_heading, abs=.01)
+    assert np.hypot(dx, dy) == pytest.approx(np.radians(.01) * 1737.4, rel=.03)

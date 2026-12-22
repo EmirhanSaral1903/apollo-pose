@@ -1,6 +1,7 @@
-"""Download the Apollo 15 Metric Camera frames, SLDEM2015 tile and NASA ephemeris.
+"""Download Metric Camera frames, the SLDEM2015 tile and NASA's ephemeris.
 
-About 530 MB in total. Files already present with the right size are skipped.
+Apollo 15: about 530 MB. Apollo 17: about 310 MB. Files already present with
+the right size are skipped.
 """
 import argparse
 import shutil
@@ -8,18 +9,18 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-FRAMES = ("0395 0410 0560 0575 0845 0980 1115 1130 1415 1520 "
-          "1670 1805 2045 2150 2435").split()
-# Drawn at random from unused frames after the method was frozen (commit 3c74b4f).
-BLIND = "1400 1940 2015 2030 2285 2300 2420 2555 2570 2690".split()
+from apollo_pose.missions import MISSIONS
+
 PDS = "https://pds-geosciences.wustl.edu"
-IMG = "https://apollo.im-ldi.com/data/metric/AS15/png"
-URLS = [
-    f"{PDS}/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/jp2/"
-    "sldem2015_512_00n_30n_000_045.jp2",
-    f"{PDS}/lunar/urn-nasa-pds-a15photosupportdata/"
-    "geometry_orbital_photographic_ephemeris/as15_metriccam_state_vectors.csv",
-] + [f"{IMG}/AS15-M-{n}_MED.png" for n in FRAMES + BLIND]
+
+
+def urls(m):
+    yield (f"{PDS}/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/sldem2015/tiles/jp2/{m.dem}")
+    yield (f"{PDS}/lunar/urn-nasa-pds-a{m.prefix[2:]}photosupportdata/"
+           f"geometry_orbital_photographic_ephemeris/{m.ephemeris}")
+    for n in (m.frames + " " + m.blind).split():
+        yield (f"https://apollo.im-ldi.com/data/metric/{m.prefix}/png/"
+               f"{m.prefix}-M-{n}_MED.png")
 
 
 def fetch(url, out_dir):
@@ -39,9 +40,10 @@ def fetch(url, out_dir):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--mission", type=int, choices=MISSIONS, default=15)
     ap.add_argument("--out", type=Path, default=Path("data/raw"))
-    out = ap.parse_args().out
-    out.mkdir(parents=True, exist_ok=True)
+    a = ap.parse_args()
+    a.out.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(4) as ex:
-        for msg in ex.map(lambda u: fetch(u, out), URLS):
+        for msg in ex.map(lambda u: fetch(u, a.out), urls(MISSIONS[a.mission])):
             print(msg, flush=True)
