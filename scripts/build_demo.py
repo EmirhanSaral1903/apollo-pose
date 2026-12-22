@@ -23,15 +23,16 @@ def jpg(img, q):
             + base64.b64encode(cv2.imencode(".jpg", img, [1, q])[1]).decode())
 
 
-# mission -> results file and the moment whose Sun lights the base map
-SETS = {15: ("true_sun.json", "1971-07-31T02:05:20"),
-        17: ("apollo17.json", "1972-12-11T21:06:58")}
+# mission -> results files and the moment whose Sun lights the base map
+SETS = {15: (("true_sun.json", "blind.json"), "1971-07-31T02:05:20"),
+        17: (("apollo17.json",), "1972-12-11T21:06:58")}
 
 
 def build(mission):
     m = MISSIONS[mission]
-    name, light = SETS[mission]
-    res = [r for r in json.loads((Path("results") / name).read_text()) if r["ok"]]
+    names, light = SETS[mission]
+    res = [r for name in names
+           for r in json.loads((Path("results") / name).read_text()) if r["ok"]]
     res.sort(key=lambda r: r["frame"])
     orbit = ephemeris.load(RAW / m.ephemeris)
     t = Terrain.load(RAW / m.dem)
@@ -48,6 +49,7 @@ def build(mission):
             C=np.round(r["C"], 3).tolist(), llh=np.round(r["llh"], 4).tolist(),
             f=cam.f / cam.w, sun=round(r["sun_elevation"]), tilt=r["tilt"],
             time=r["time"][:19], inliers=r["inliers"],
+            blind=r["frame"] in m.blind.split(),
             eph=float(np.linalg.norm(np.array(r["C"]) - orbit[key]["C"])), img=jpg(img, 78)))
     data = dict(box=[t.lat_max, t.lat_max - 30, t.lon_min, t.lon_min + 45],
                 mesh=MESH, h=(h * 1000).round().astype(int).ravel().tolist(),
