@@ -11,6 +11,7 @@ dependencies = ["numpy", "scipy", "opencv-python-headless", "rasterio", "matplot
 
 [project.optional-dependencies]
 test = ["pytest"]
+moon = ["torch"]
 
 [tool.setuptools]
 packages = ["apollo_pose"]

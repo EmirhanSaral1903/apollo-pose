@@ -156,3 +156,50 @@ def test_table_typos_are_resolved_from_neighbours(tmp_path, broken):
     e = ephemeris.load(p)
     assert [k for k, v in e.items() if v["table_error"]] == ["F3"]
     assert np.linalg.norm(e["F3"]["C"] - to_xyz(10.9, 16.4, 110)) < .1
+
+
+def _moon(ppd=8):
+    from apollo_pose.moon import Moon
+    dn = np.random.default_rng(3).integers(-4000, 4000, (120 * ppd, 360 * ppd), np.int16)
+    return Moon(dn, ppd=ppd, lon_min=0.0)
+
+
+def test_moon_window_wraps_in_longitude():
+    m = _moon()
+    dn = m.levels[8]
+    for lon in (0.0, 360.0, -180.0, 179.0):
+        t = m.crop(0.0, lon, 10.0)
+        assert t.h.shape == (160, 160)
+        row, col = np.arange(160), np.arange(160)
+        r = np.rint((60 - t.lat(row)) * 8 - .5).astype(int)
+        c = np.rint((t.lon(col) % 360) * 8 - .5).astype(int)
+        np.testing.assert_allclose(t.h, dn[np.ix_(r, c)] * 0.5e-3, atol=1e-6)
+        assert np.isfinite(t.sample(t.h, np.array([[5.0]]), np.array([[lon - 365.0]]))).all()
+
+
+def test_moon_tiles_cover_daylight_only():
+    m = _moon()
+    sun = to_xyz(0.0, 100.0) / 1737.4
+    boxes = [(t.lat_max - t.h.shape[0] / t.ppd, t.lat_max, t.lon_min,
+              t.lon_min + t.h.shape[1] / t.ppd) for t in m.tiles(sun)]
+    assert 16 <= len(boxes) < 32
+    for la in np.arange(-59, 60, 7.0):
+        for lo in np.arange(12, 188, 7.0):
+            assert any(a <= la <= b and (lo - w) % 360 <= e - w for a, b, w, e in boxes)
+
+
+def test_gpu_search_matches_cpu_search(terrain):
+    pytest.importorskip("torch")
+    from apollo_pose.localize import search_region
+    from apollo_pose.moon import search_tiles
+    lat, lon = terrain.lat(terrain.h.shape[0] / 2), terrain.lon(terrain.h.shape[1] / 2)
+    sun = sun_at(lat, lon, 80, 25)
+    R = nadir_rotation(lat, lon, 40)
+    photo = photo_of(terrain, R, to_xyz(lat, lon, 110), sun)
+    kw = dict(km=1.2, step=10, keep=3)
+    a = search_region(photo, CAM, terrain, sun, **kw)
+    b = search_tiles(photo, CAM, [terrain], sun, device="cpu", **kw)
+    assert len(a) == len(b) > 0
+    for p, q in zip(a, b):
+        assert abs(p.score - q.score) < 1e-4
+        assert np.linalg.norm(p.C - q.C) < 1e-6

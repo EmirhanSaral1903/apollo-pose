@@ -1,7 +1,7 @@
 """Download Metric Camera frames, the SLDEM2015 tile and NASA's ephemeris.
 
 Apollo 15: about 530 MB. Apollo 17: about 310 MB. Files already present with
-the right size are skipped.
+the right size are skipped. --moon fetches the 495 MB global map instead.
 """
 import argparse
 import shutil
@@ -12,6 +12,8 @@ from pathlib import Path
 from apollo_pose.missions import MISSIONS
 
 PDS = "https://pds-geosciences.wustl.edu"
+MOON = ("http://imbrium.mit.edu/DATA/SLDEM2015/GLOBAL/JP2/"
+        "SLDEM2015_128_60S_60N_000_360.JP2")
 
 
 def urls(m):
@@ -41,9 +43,10 @@ def fetch(url, out_dir):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--mission", type=int, choices=MISSIONS, default=15)
+    ap.add_argument("--moon", action="store_true", help="global map for --moon searches")
     ap.add_argument("--out", type=Path, default=Path("data/raw"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(4) as ex:
-        for msg in ex.map(lambda u: fetch(u, a.out), urls(MISSIONS[a.mission])):
+        for msg in ex.map(lambda u: fetch(u, a.out), [MOON] if a.moon else urls(MISSIONS[a.mission])):
             print(msg, flush=True)

@@ -96,6 +96,98 @@ class Conic:
         return self.n * (lon - self.lon0)
 
 
+class Templates:
+    """The photo projected onto the ground for every heading, altitude and tilt."""
+
+    def __init__(self, photo, cam, km, altitudes, tilt, step):
+        # `step` is in degrees of heading and, equally, percent of altitude.
+        n = int(np.ceil(np.log(altitudes[1] / altitudes[0]) / np.log(1 + step / 100))) + 1
+        alts = np.geomspace(*altitudes, n)
+        self.km, self.tilt, self.w, self.f = km, tilt, cam.w, cam.f
+        # The photo at map resolution, so templates are cheap to resample.
+        red = max(int(0.5 * km * cam.f / alts.mean()), 1)
+        self.c = cam.scaled(cam.w // red)
+        ph = cv2.resize(photo, (self.c.w, self.c.h), interpolation=cv2.INTER_AREA)
+        self.photo = cv2.GaussianBlur(ph.astype(np.float32), (0, 0), 0.8)
+        self.jobs = [(alt, hd, Rt) for Rt in tilt_rotations(tilt)
+                     for alt in alts for hd in np.arange(0, 360, step)]
+
+    def make(self, alt, heading, Rt):
+        """Unit-variance template of size 2h+1, scaled so correlation = NCC."""
+        km, c = self.km, self.c
+        ax = Rt[2]                               # boresight in the level camera
+        cz = MOON_R + alt                        # Moon centre is straight below
+        t = ax[2] * cz - np.sqrt((ax[2] * cz) ** 2 - cz ** 2 + MOON_R ** 2)
+        off = t * ax[:2]                         # boresight ground point
+        half = int(0.46 * self.w / self.f * alt / km * (0.85 if self.tilt else 1))
+        v = np.arange(-half, half + 1) * km
+        x, y = np.meshgrid(v, v)
+        a = np.radians(heading)
+        X = np.cos(a) * x + np.sin(a) * y + off[0]
+        Y = -np.sin(a) * x + np.cos(a) * y + off[1]
+        Z = cz - np.sqrt(MOON_R ** 2 - X ** 2 - Y ** 2)
+        q = np.stack([X, Y, Z], -1) @ Rt.T
+        tpl = cv2.remap(self.photo,
+                        (c.f * q[..., 0] / q[..., 2] + c.cx).astype(np.float32),
+                        (c.f * q[..., 1] / q[..., 2] + c.cy).astype(np.float32),
+                        cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        disc = x ** 2 + y ** 2 <= (half * km) ** 2
+        tpl = normalize(tpl, 3 / km) * disc
+        tpl -= tpl.sum() / disc.sum() * disc
+        return tpl / (np.linalg.norm(tpl) * np.sqrt(disc.sum()) + 1e-9)
+
+    def pair(self, pair, size):
+        """One or two templates as the real and imaginary part of an image.
+
+        They are centred on the origin and wrap around the corners, and
+        corr(base, t1 + i t2) = corr(base, t1) - i corr(base, t2).
+        """
+        buf = np.zeros(size, np.complex64)
+        for k, job in enumerate(pair):
+            tpl = self.make(*job).astype(np.complex64) * (1j if k else 1)
+            h = tpl.shape[0] // 2
+            buf[:h + 1, :h + 1] += tpl[h:, h:]
+            buf[:h + 1, -h:] += tpl[h:, :h]
+            buf[-h:, :h + 1] += tpl[:h, h:]
+            buf[-h:, -h:] += tpl[:h, :h]
+        return buf
+
+
+def base_image(terrain, grid, sun, lit_only=False):
+    """Shaded, contrast-normalised terrain on a conic grid, zero outside."""
+    rows, cols = grid.shape
+    lat, lon = grid.latlon(*np.mgrid[:rows, :cols])
+    shade = terrain.shade(sun, shadows=False)
+    cells = grid.km / (np.radians(1 / terrain.ppd) * MOON_R)
+    if cells > 1.5:                              # avoid aliasing on coarse grids
+        shade = cv2.GaussianBlur(shade, (0, 0), 0.4 * cells)
+    shade = terrain.sample(shade, lat, lon)
+    inside = np.isfinite(shade)
+    base = normalize(np.where(inside, shade, np.nanmean(shade)), 3 / grid.km)
+    if lit_only:                                 # nothing is visible at night
+        inside &= to_xyz(lat, lon) @ sun > 0
+    base *= inside
+    return base / max(base[inside].std(), 1e-6) if inside.any() else None
+
+
+def best_places(found, keep):
+    """Turn (score, lat, lon, grid heading offset, alt, heading, Rt) into poses."""
+    found = sorted(found, key=lambda t: -t[0])
+    out, hits = [], []
+    for v, la, lo, conv, alt, hd, Rt in found:
+        ground = to_xyz(la, lo)
+        if any(np.linalg.norm(ground - g) < 15 for g in hits):
+            continue
+        hits.append(ground)
+        R = Rt @ nadir_rotation(la, lo, hd + conv)
+        b = -(R[2] @ ground)                     # back along the boresight
+        t = -b + np.sqrt(b * b + (MOON_R + alt) ** 2 - MOON_R ** 2)
+        out.append(Pose(R, ground - t * R[2], score=v))
+        if len(out) == keep:
+            break
+    return out
+
+
 def search_region(photo, cam, terrain, sun, tilt=0, km=0.6, altitudes=(98, 121),
                   step=1.5, keep=8, threads=8):
     """Search a whole terrain tile for the photo by brute-force correlation.
@@ -107,86 +199,27 @@ def search_region(photo, cam, terrain, sun, tilt=0, km=0.6, altitudes=(98, 121),
     """
     grid = Conic(terrain, km)
     rows, cols = grid.shape
-    lat, lon = grid.latlon(*np.mgrid[:rows, :cols])
-    shade = terrain.sample(terrain.shade(sun, shadows=False), lat, lon)
-    inside = np.isfinite(shade)
-    base = normalize(np.where(inside, shade, np.nanmean(shade)), 3 / km) * inside
-    base /= base[inside].std()
+    base = base_image(terrain, grid, sun)
     size = [next_fast_len(v) for v in base.shape]
     base_f = fft2(base.astype(np.complex64), size)
-
-    n_alt = int(np.ceil(np.log(altitudes[1] / altitudes[0]) / np.log(1.015))) + 1
-    alts = np.geomspace(*altitudes, n_alt)
-    # The photo at map resolution, so templates are cheap to resample.
-    red = max(int(0.5 * km * cam.f / alts.mean()), 1)
-    c = cam.scaled(cam.w // red)
-    ph = cv2.resize(photo, (c.w, c.h), interpolation=cv2.INTER_AREA)
-    ph = cv2.GaussianBlur(ph.astype(np.float32), (0, 0), 0.8)
-
-    def template(alt, heading, Rt):
-        ax = Rt[2]                               # boresight in the level camera
-        cz = MOON_R + alt                        # Moon centre is straight below
-        t = ax[2] * cz - np.sqrt((ax[2] * cz) ** 2 - cz ** 2 + MOON_R ** 2)
-        off = t * ax[:2]                         # boresight ground point
-        half = int(0.46 * cam.w / cam.f * alt / km * (1 if not tilt else 0.85))
-        v = np.arange(-half, half + 1) * km
-        x, y = np.meshgrid(v, v)
-        a = np.radians(heading)
-        X = np.cos(a) * x + np.sin(a) * y + off[0]
-        Y = -np.sin(a) * x + np.cos(a) * y + off[1]
-        Z = cz - np.sqrt(MOON_R ** 2 - X ** 2 - Y ** 2)
-        q = np.stack([X, Y, Z], -1) @ Rt.T
-        tpl = cv2.remap(ph, (c.f * q[..., 0] / q[..., 2] + c.cx).astype(np.float32),
-                        (c.f * q[..., 1] / q[..., 2] + c.cy).astype(np.float32),
-                        cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        disc = x ** 2 + y ** 2 <= (half * km) ** 2
-        tpl = normalize(tpl, 3 / km) * disc
-        tpl -= tpl.sum() / disc.sum() * disc
-        return tpl / (np.linalg.norm(tpl) * np.sqrt(disc.sum()) + 1e-9), half
+    tpl = Templates(photo, cam, km, altitudes, tilt, step)
 
     def correlate(pair):
-        buf = np.zeros(size, np.complex64)
-        for k, job in enumerate(pair):
-            tpl, h = template(*job)
-            tpl = tpl.astype(np.complex64) * (1j if k else 1)
-            # Centre the template on the origin, wrapping around the corners.
-            buf[:h + 1, :h + 1] += tpl[h:, h:]
-            buf[:h + 1, -h:] += tpl[h:, :h]
-            buf[-h:, :h + 1] += tpl[:h, h:]
-            buf[-h:, -h:] += tpl[:h, :h]
-        # corr(base, t1 + i t2) = corr(base, t1) - i corr(base, t2)
-        f = fft2(buf, overwrite_x=True)
+        f = fft2(tpl.pair(pair, size), overwrite_x=True)
         np.conj(f, out=f)
         f *= base_f
         ncc = ifft2(f, overwrite_x=True)[:rows, :cols]
         out = []
         for k, job in enumerate(pair):
             v = ncc.imag if k else ncc.real
-            at = (v.argmin if k else v.argmax)()
-            r, q = divmod(int(at), cols)
-            out.append((abs(float(v[r, q])), r, q, *job))
+            r, q = divmod(int((v.argmin if k else v.argmax)()), cols)
+            la, lo = (float(z) for z in grid.latlon(r, q))
+            out.append((abs(float(v[r, q])), la, lo, grid.convergence(lo), *job))
         return out
 
-    jobs = [(alt, hd, Rt) for Rt in tilt_rotations(tilt)
-            for alt in alts for hd in np.arange(0, 360, step)]
     with ThreadPoolExecutor(threads) as ex:
-        found = [f for fs in ex.map(correlate, zip(jobs[::2], jobs[1::2])) for f in fs]
-    found.sort(key=lambda t: -t[0])
-
-    out, hits = [], []
-    for v, r, q, alt, hd, Rt in found:
-        la, lo = (float(z) for z in grid.latlon(r, q))
-        ground = to_xyz(la, lo)
-        if any(np.linalg.norm(ground - g) < 15 for g in hits):
-            continue
-        hits.append(ground)
-        R = Rt @ nadir_rotation(la, lo, hd + grid.convergence(lo))
-        b = -(R[2] @ ground)                     # back along the boresight
-        t = -b + np.sqrt(b * b + (MOON_R + alt) ** 2 - MOON_R ** 2)
-        out.append(Pose(R, ground - t * R[2], score=v))
-        if len(out) == keep:
-            break
-    return out
+        found = [f for fs in ex.map(correlate, zip(tpl.jobs[::2], tpl.jobs[1::2])) for f in fs]
+    return best_places(found, keep)
 
 
 # --- stage 2: render, match, solve ----------------------------------------

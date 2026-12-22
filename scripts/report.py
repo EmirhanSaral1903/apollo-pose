@@ -78,6 +78,21 @@ if a17:
     lines += section("Apollo 17 blind test, lunar far side", a17,
                      "Ten frames drawn at random (seed 1972) from 15 candidates in 0-30° S, 135-180° E, "
                      "solved with the method frozen at commit 5e78c68.", "AS17")
+moon = read("moon.json")
+if moon:
+    lines += ["", "## Whole-Moon search, 60° S to 60° N", "",
+              "No hint of the region. Rank: place of the true position among the search candidates. "
+              "Wrong: most matches reached by any candidate in a wrong place (60 are needed).", "",
+              "| Frame | Tilt | Rank | Matches | Wrong | NASA orbit (km) | Time (s) |",
+              "|---|---|---|---|---|---|---|"]
+    for r in moon:
+        d = f"{np.linalg.norm(r['diff_enu_km']):.2f}" if r["ok"] else "not found"
+        lines.append(f"| AS{r['mission']}-M-{r['frame']} | {r['tilt']}° | {r['rank'] or '–'} | "
+                     f"{r['inliers']} | {r['best_wrong_inliers']} | {d} | {r['seconds']:.0f} |")
+    ok = [np.linalg.norm(r["diff_enu_km"]) for r in moon if r["ok"]]
+    lines += ["", f"- Located: {len(ok)}/{len(moon)}, of which within 5 km of the NASA orbit: "
+                  f"{sum(d < 5 for d in ok)}",
+              f"- Most matches in a wrong place: {max(r['best_wrong_inliers'] for r in moon)}"]
 fixed = {r["frame"]: r for r in read("fixed_sun.json")}
 if fixed:
     near = lambda r: r["ok"] and np.linalg.norm(offset(r)) < 5

@@ -94,6 +94,7 @@ class Terrain:
 
     def sample(self, grid, lat, lon):
         """Bilinear lookup; NaN outside the tile."""
+        lon = self.lon_min + (lon - self.lon_min) % 360
         r, c = self.rowcol(lat, lon)
         return cv2.remap(grid, c.astype(np.float32), r.astype(np.float32),
                          cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT,
