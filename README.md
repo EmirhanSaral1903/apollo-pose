@@ -6,6 +6,8 @@
 
 Program fotoğrafı ve çekim saatini alır, 1350 × 900 km'lik bir bölgenin tamamını arar ve enlem, boylam, irtifa ile bakış yönünü verir.
 
+**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Kameraları Ay üzerinde görün, fotoğrafların araziye nasıl oturduğunu izleyin.
+
 ![Fotoğraf, bulunan konumdan render ve dama tahtası karşılaştırması](docs/overlay.jpg)
 
 *Solda 1971 fotoğrafı, ortada bulunan konumdan render edilen arazi, sağda ikisi dama tahtası gibi iç içe. Son satırda 40° eğik bir kare: Ay ufku ve uzay aracının bir parçası da görünüyor.*
@@ -68,7 +70,7 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 | `python scripts/build_demo.py` | 3B görüntüleyicinin verisini üretir |
 | `pytest` | Testler; indirilen veriye ihtiyaç duymaz |
 
-**3B görüntüleyici:** `docs/index.html` dosyasını tarayıcıda açın (Three.js internetten yüklenir).
+**3B görüntüleyici:** [canlı sürüm](https://emirhansaral1903.github.io/apollo-pose/) ya da yerelde `docs/index.html` dosyasını tarayıcıda açın (Three.js internetten yüklenir).
 
 ## Sınırlar
 
