@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apollo 15 kamera konumları</title>
+<style>
+:root{color-scheme:dark}
+body{margin:0;background:#0b0c0f;color:#e8e6e1;font:15px/1.45 system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0}html{overflow:hidden}
+#panel{position:fixed;left:0;top:0;bottom:0;width:290px;background:#121419ee;border-right:1px solid #2a2d35;
+ padding:18px;box-sizing:border-box;overflow:auto}
+h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#a9a79f}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+#list button{padding:0;border:2px solid #2a2d35;background:none;border-radius:4px;cursor:pointer;color:inherit;font:12px system-ui}
+#list img{width:100%;display:block}#list button[aria-pressed=true]{border-color:#f0b54a}
+#list button:focus-visible,.act:focus-visible{outline:2px solid #fff;outline-offset:2px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 12px}dt{color:#a9a79f}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.act{background:#f0b54a;color:#17130a;border:0;border-radius:4px;padding:8px 12px;font:600 14px system-ui;cursor:pointer;width:100%;margin-bottom:8px}
+label{display:block;color:#a9a79f}input[type=range]{width:100%;accent-color:#f0b54a}
+@media(max-width:700px){#panel{top:auto;width:100%;height:42%;border-right:0;border-top:1px solid #2a2d35}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head><body>
+<div id="panel"><h1>Apollo 15 neredeydi?</h1>
+<p>Konumlar fotoğraftan ve çekim saatinden hesaplandı; eğik karelerde kameranın yaklaşık eğimi de verildi.</p>
+<dl id="info"></dl>
+<button class="act" id="fly">Kameranın gözünden bak</button>
+<label>Fotoğraf opaklığı<input type="range" id="mix" min="0" max="1" step=".01" value="1"></label>
+<div id="list"></div>
+<p>Görüntüler: NASA/JSC/Arizona State University. Arazi: SLDEM2015 (LOLA/Kaguya).</p></div>
+<script src="data.js"></script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+const D=window.DATA,R0=1737.4,rad=Math.PI/180;
+const pos=(la,lo,h)=>{const r=R0+h;return new T.Vector3(r*Math.cos(la*rad)*Math.cos(lo*rad),r*Math.cos(la*rad)*Math.sin(lo*rad),r*Math.sin(la*rad))};
+const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(ren.domElement);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(45,1,1,8000);
+cam.up.set(0,0,1);
+const ctl=new OrbitControls(cam,ren.domElement);ctl.enableDamping=true;
+const [n,m]=D.mesh,[la1,la0,lo0,lo1]=D.box,P=[],U=[],I=[];
+for(let r=0;r<n;r++)for(let c=0;c<m;c++){const v=(r+.5)/n,u=(c+.5)/m;P.push(...pos(la1+(la0-la1)*v,lo0+(lo1-lo0)*u,D.h[r*m+c]/1000));U.push(u,1-v);
+ if(r<n-1&&c<m-1){const i=r*m+c;I.push(i,i+m,i+1,i+1,i+m,i+m+1)}}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);
+const load=s=>{const t=new T.TextureLoader().load(s);t.anisotropy=8;return t};
+const tex=D.frames.map(f=>load(f.img));
+const uni={base:{value:load(D.texture)},photo:{value:tex[0]},Rm:{value:new T.Matrix3()},C:{value:new T.Vector3()},f:{value:.67},mix_:{value:1}};
+// The photo is projected onto the terrain with the recovered pose.
+scene.add(new T.Mesh(g,new T.ShaderMaterial({uniforms:uni,side:T.DoubleSide,
+vertexShader:'varying vec2 u;varying vec3 w;void main(){u=uv;w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:`varying vec2 u;varying vec3 w;uniform sampler2D base,photo;uniform mat3 Rm;uniform vec3 C;uniform float f,mix_;
+void main(){vec3 c=texture2D(base,u).rgb*.62;vec3 q=Rm*(w-C);vec2 p=vec2(.5+f*q.x/q.z,.5-f*q.y/q.z);
+float front=step(0.,dot(normalize(C-w),normalize(w)));
+if(q.z>0.&&front>.5&&all(greaterThan(p,vec2(0.)))&&all(lessThan(p,vec2(1.)))){vec2 e=min(p,1.-p);
+c=mix(c,texture2D(photo,p).rgb,mix_);if(min(e.x,e.y)<.004)c=vec3(.94,.71,.29);}gl_FragColor=vec4(c,1.);}`})));
+const marks=D.frames.map((f,i)=>{const M=f.R,C=new T.Vector3(...f.C),L=22,v=[],k=.5/f.f;
+ const q=[[-k,-k],[k,-k],[k,k],[-k,k]].map(([x,y])=>new T.Vector3(M[0][0]*x+M[1][0]*y+M[2][0],M[0][1]*x+M[1][1]*y+M[2][1],M[0][2]*x+M[1][2]*y+M[2][2]).multiplyScalar(L).add(C));
+ q.forEach((a,j)=>v.push(C,a,a,q[(j+1)%4]));
+ const l=new T.LineSegments(new T.BufferGeometry().setFromPoints(v),new T.LineBasicMaterial({color:0x8a93a6}));scene.add(l);return l});
+let cur=0,anim=null;const inside=()=>'in' in document.querySelector('#fly').dataset;const $=s=>document.querySelector(s);
+const nf=(x,d)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+function pick(i){cur=i;const f=D.frames[i];uni.photo.value=tex[i];uni.Rm.value.set(...f.R.flat());uni.C.value.set(...f.C);uni.f.value=f.f;
+ marks.forEach((l,j)=>l.material.color.set(j==i?0xf0b54a:0x5b6272));
+ document.querySelectorAll('#list button').forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
+ const ew=f.llh[1]>=0?'D':'B';
+ $('#info').innerHTML=[['Kare',f.id],['Zaman (UTC)',f.time.replace('T',' ')],['Konum',nf(f.llh[0],3)+'° K, '+nf(Math.abs(f.llh[1]),3)+'° '+ew],['İrtifa',nf(f.llh[2],2)+' km'],['Güneş yüksekliği',f.sun+'°'],['Kamera eğimi',f.tilt?'~'+f.tilt+'°':'dik'],['Eşleşme',f.inliers],['1971 kaydına fark',nf(f.eph,2)+' km']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}
+function go(p,t,up){anim={s:performance.now(),p0:cam.position.clone(),t0:ctl.target.clone(),u0:cam.up.clone(),p,t,up}}
+function overview(){const t=pos(16,21,0);go(pos(2,20,1050),t,new T.Vector3(0,0,1))}
+$('#fly').onclick=()=>{const f=D.frames[cur];if($('#fly').dataset.in){delete $('#fly').dataset.in;$('#fly').textContent='Kameranın gözünden bak';overview();return}
+ $('#fly').dataset.in=1;$('#fly').textContent='Genel görünüme dön';const C=new T.Vector3(...f.C),z=new T.Vector3(...f.R[2]),y=new T.Vector3(...f.R[1]);go(C.clone().addScaledVector(z,-60),C.clone().addScaledVector(z,110),y.negate())};
+$('#mix').oninput=e=>uni.mix_.value=+e.target.value;
+D.frames.forEach((f,i)=>{const b=document.createElement('button');b.title=f.id;b.innerHTML=`<img alt="" src="${f.img}">${f.id.slice(7)}`;b.onclick=()=>{pick(i);if($('#fly').dataset.in){delete $('#fly').dataset.in;$('#fly').click()}};$('#list').append(b)});
+function size(){const w=innerWidth,h=innerHeight,small=w<=700,pw=small?0:290;ren.setSize(w,h);cam.aspect=w/h;cam.setViewOffset(w,h,-pw/2,small?h*.21:0,w,h);cam.updateProjectionMatrix()}
+addEventListener('resize',size);size();pick(0);cam.position.copy(pos(2,20,1050));ctl.target.copy(pos(16,21,0));
+ren.setAnimationLoop(()=>{marks.forEach(l=>l.visible=!inside());if(anim){const k=Math.min((performance.now()-anim.s)/900,1),s=k*k*(3-2*k);cam.position.lerpVectors(anim.p0,anim.p,s);ctl.target.lerpVectors(anim.t0,anim.t,s);cam.up.lerpVectors(anim.u0,anim.up,s).normalize();if(k==1)anim=null;cam.lookAt(ctl.target)}else ctl.update();ren.render(scene,cam)});
+</script></body></html>
