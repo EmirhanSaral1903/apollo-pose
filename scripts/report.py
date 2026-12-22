@@ -5,9 +5,15 @@ from pathlib import Path
 import numpy as np
 
 from apollo_pose import ephemeris
+from apollo_pose.geometry import enu
+from apollo_pose.missions import MISSIONS
 
 RES = Path("results")
-eph = ephemeris.load("data/raw/as15_metriccam_state_vectors.csv")
+RAW = Path("data/raw")
+eph = {}
+for m in MISSIONS.values():
+    if (RAW / m.ephemeris).exists():
+        eph.update(ephemeris.load(RAW / m.ephemeris))
 
 
 def read(name):
@@ -15,16 +21,22 @@ def read(name):
     return json.loads(p.read_text()) if p.exists() else []
 
 
-def laser(r):
+def offset(r, prefix="AS15"):
+    """Photo minus NASA orbit, east/north/up in km."""
+    la, lo, _ = r["llh"]
+    return enu(la, lo) @ (np.array(r["C"]) - eph[f"{prefix}-M-{r['frame']}"]["C"])
+
+
+def laser(r, prefix="AS15"):
     """Photo-derived boresight range minus the laser altimeter, metres."""
-    d = (r["range_km"] - eph[f"AS15-M-{r['frame']}"]["slant"]) * 1000
+    d = (r["range_km"] - eph[f"{prefix}-M-{r['frame']}"]["slant"]) * 1000
     return None if np.isnan(d) else d
 
 
-def section(title, rows, note=""):
+def section(title, rows, note="", prefix="AS15"):
     out = ["", f"## {title}", ""] + ([note, ""] if note else []) + [
         "| Frame | Sun | Tilt | Latitude | Longitude | Altitude (km) | Matches | RMS (px) "
-        "| Split-half (m) | Laser (m) | 1971 orbit (km) |",
+        "| Split-half (m) | Laser (m) | NASA orbit (km) |",
         "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         head = f"| {r['frame']} | {r['sun_elevation']:.0f}° | {r['tilt']}° | "
@@ -32,24 +44,24 @@ def section(title, rows, note=""):
             out.append(head + "not found | | | | | | | |")
             continue
         la, lo, h = r["llh"]
-        las = laser(r)
+        las = laser(r, prefix)
         out.append(head + f"{la:.4f} | {lo:.4f} | {h:.2f} | {r['inliers']} | {r['rms_px']:.2f} | "
                    + ("–" if r["split_m"] is None else f"{r['split_m']:.0f}") + " | "
                    + ("–" if las is None else f"{las:+.0f}")
-                   + f" | {np.linalg.norm(r['diff_enu_km']):.2f} |")
+                   + f" | {np.linalg.norm(offset(r, prefix)):.2f} |")
     ok = [r for r in rows if r["ok"]]
     if ok:
-        d = np.array([r["diff_enu_km"] for r in ok])
+        d = np.array([offset(r, prefix) for r in ok])
         near = int((np.linalg.norm(d, axis=1) < 5).sum())
         sp = [r["split_m"] for r in ok if r["split_m"] is not None]
-        la = [abs(laser(r)) for r in ok if not r["tilt"] and laser(r) is not None]
-        out += ["", f"- Located: {len(ok)}/{len(rows)}, of which within 5 km of the 1971 orbit: {near}"]
+        la = [abs(laser(r, prefix)) for r in ok if not r["tilt"] and laser(r, prefix) is not None]
+        out += ["", f"- Located: {len(ok)}/{len(rows)}, of which within 5 km of the NASA orbit: {near}"]
         if sp:
             out.append(f"- Split-half distance: median {np.median(sp):.0f} m, worst {max(sp):.0f} m")
         if la:
             out.append(f"- Laser altimeter, vertical frames ({len(la)}): median |difference| "
                        f"{np.median(la):.0f} m, worst {max(la):.0f} m")
-        out.append(f"- Offset from the 1971 orbit, east/north/up: mean {np.round(d.mean(0), 2).tolist()} km, "
+        out.append(f"- Offset from the NASA orbit, east/north/up: mean {np.round(d.mean(0), 2).tolist()} km, "
                    f"spread {np.round(d.std(0), 2).tolist()} km")
     return out
 
@@ -61,9 +73,14 @@ if blind:
     lines += section("Blind test, no position prior", blind,
                      "Ten frames drawn at random (seed 1971) from 16 unused candidates in the tile, "
                      "after the method was frozen at commit 3c74b4f.")
+a17 = read("apollo17.json")
+if a17:
+    lines += section("Apollo 17 blind test, lunar far side", a17,
+                     "Ten frames drawn at random (seed 1972) from 15 candidates in 0-30° S, 135-180° E, "
+                     "solved with the method frozen at commit 5e78c68.", "AS17")
 fixed = {r["frame"]: r for r in read("fixed_sun.json")}
 if fixed:
-    near = lambda r: r["ok"] and np.linalg.norm(r["diff_enu_km"]) < 5
+    near = lambda r: r["ok"] and np.linalg.norm(offset(r)) < 5
     base = [r for r in true if r["frame"] in fixed]
     lines += ["", "## Does the Sun direction matter?", "",
               "Same vertical frames, terrain lit from the usual map direction (azimuth 315°, elevation 45°).", "",

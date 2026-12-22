@@ -1,8 +1,8 @@
 # apollo-pose
 
-**Tek bir Apollo 15 fotoğrafından, kameranın Ay yörüngesinde tam olarak nerede olduğunu bulur.**
+**Tek bir Apollo 15 veya 17 fotoğrafından, kameranın Ay yörüngesinde tam olarak nerede olduğunu bulur.**
 
-*Recovers the 3D position and orientation of the Apollo 15 Metric Camera from a single photo, by matching it against LRO/Kaguya terrain rendered under the Sun direction at capture time. No position prior, no trained model.*
+*Recovers the 3D position and orientation of the Apollo 15 and 17 Metric Cameras from a single photo, by matching it against LRO/Kaguya terrain rendered under the Sun direction at capture time. No position prior, no trained model.*
 
 Program fotoğrafı ve çekim saatini alır, 1350 × 900 km'lik bir bölgenin tamamını arar ve enlem, boylam, irtifa ile bakış yönünü verir.
 
@@ -14,37 +14,44 @@ Program fotoğrafı ve çekim saatini alır, 1350 × 900 km'lik bir bölgenin ta
 
 ## Sonuçlar
 
-| Ölçüm | Sonuç |
-|---|---|
-| **Kör test:** yöntem dondurulduktan sonra rastgele seçilen kareler | **9 / 10** bulundu, yanlış konum yok (7 dik, 3 eğik; Güneş 57-80°) |
-| Geliştirme kareleri, konum ipucu olmadan | 15 / 15 (12 dik, 3 eğik; Güneş 19-71°) |
-| Sentetik fotoğraflarda konum hatası (24 deneme) | medyan **11 m**, en kötü 37 m |
-| Gerçek dik karelerde lazer altimetreyle fark (4 kare) | medyan 61 m, en kötü 84 m |
-| Eşleşmelerin iki ayrı yarısından çıkan konumların farkı | geliştirme: medyan 28 m, en kötü 470 m; kör: medyan 93 m, en kötü 369 m |
-| 1971 yörünge kaydıyla fark | geliştirme: 0,9-2,0 km; kör: 1,3-2,7 km |
+| | Apollo 15 geliştirme | Apollo 15 kör test | Apollo 17 kör test |
+|---|---|---|---|
+| Bölge | yakın yüz, düz denizler | aynı bölge | **arka yüz, kraterli yüksek arazi** |
+| Güneş yüksekliği | 19-71° | 57-80° | 2-42° |
+| Konum ipucu olmadan bulunan | 15 / 15 | 9 / 10 | **10 / 10** |
+| Eşleşmelerin iki yarısından çıkan konumların farkı (medyan / en kötü) | 28 / 470 m | 93 / 369 m | 29 / 219 m |
+| Lazer altimetreyle fark, 10°'den az eğik kareler (medyan / en kötü) | 61 / 84 m (4 kare) | ölçüm yok | 144 / 465 m (8 kare) |
+| NASA yörünge kaydıyla fark | 0,9-2,0 km | 1,3-2,7 km | 1,7-2,9 km |
 
-**Kör test nasıl yapıldı?** `3c74b4f` sürümünden sonra algoritmaya dokunulmadı. Karoya düşen, daha önce kullanılmamış 16 aday kareden 10'u sabit tohumla rastgele çekildi. Bulunamayan tek kare (AS15-M-2570) 40° eğik, soluk ve düşük kontrastlı; program 60 olan eşleşme eşiğine ulaşamadığı (42) için sonucu reddetti. Reddedilen konum aslında doğru yerdeydi (1971 kaydına 1,2 km), ama eşik sonuca bakılarak değiştirilmedi.
+Hiçbir testte yanlış bir konum güvenilir diye raporlanmadı. Cevabı bilinen 24 sentetik fotoğrafta konum hatası medyan **11 m**, en kötü 37 m.
+
+**Kör testler nasıl yapıldı?** Kareler, algoritma dondurulduktan sonra (`3c74b4f` ve `5e78c68`) kullanılmamış adaylar arasından sabit tohumla rastgele çekildi. Apollo 17'de yalnızca göreve ait kamera kalibrasyonu ve irtifa aralığı değişti. Bu testten önce, sonuçlara bakılmadan, arama ızgarasındaki bir yön hatası da düzeltildi. Apollo 15 kareleri düzeltmeden sonra yeniden çözüldü: aynı 15 ve 9 kare bulundu, dik geliştirme karelerinde konum en fazla 27 m değişti. Bulunamayan tek kare (AS15-M-2570) 40° eğik, soluk ve düşük kontrastlı; program 60 olan eşleşme eşiğine ulaşamadığı (42) için sonucu reddetti. Reddedilen konum aslında doğru yerdeydi (1971 kaydına 1,2 km), ama eşik sonuca bakılarak değiştirilmedi.
 
 **Güneş yönü neden önemli?** Arazi çekim anındaki Güneş yerine alışılmış sabit harita ışığıyla aydınlatılınca 12 dik kareden yalnızca 4'ü bulunuyor; doğru Güneş ile 12'si de.
 
 Kare kare tablo: [results/README.md](results/README.md)
 
-### 1971 yörünge kaydı neden "doğru cevap" değil?
+### NASA yörünge kaydı neden "doğru cevap" değil?
 
-NASA'nın o dönemki yörünge tablosu kendi belirsizliğini yaklaşık 2 km olarak veriyor. Aradaki fark da bu düzeyde ve çoğunlukla aynı yönde: geliştirme karelerinde ortalama 1,1 km batı ve 0,8 km kuzey, kör testte 1,3 km batı ve 0,5 km kuzey. Bu, eski ve yeni Ay koordinat sistemleri arasında sistematik bir kayma olduğunu düşündürüyor. Bu yüzden doğruluk ayrıca lazer altimetre, yarı-yarıya tutarlılık ve sentetik fotoğraflarla ölçüldü.
+O dönemki Apollo 15 tablosu kendi belirsizliğini yaklaşık 2 km olarak veriyor. Farklar da bu düzeyde ve çoğunlukla aynı yönde: Apollo 15'te ortalama 1,1-1,3 km, Apollo 17'de 2,2 km batı. Bu, eski ve yeni Ay koordinat sistemleri arasında sistematik bir kayma olduğunu düşündürüyor. Doğruluk bu yüzden ayrıca lazer altimetre, yarı-yarıya tutarlılık ve sentetik fotoğraflarla ölçüldü.
 
-### NASA tablosunda bulunan hata
+### NASA tablolarında bulunan hatalar
 
-AS15-M-0560 karesinde program, tablodan 919 km uzakta bir konum buldu. Hatalı olan tabloydu: mikrofilmden OCR ile aktarılırken Y koordinatı `1027.05` yerine `107.05` olmuş. Aynı satırdaki nadir noktası bunu doğruluyor. Aynı tutarlılık kontrolü tablodaki 2072 satırın 81'ini işaretliyor; `apollo_pose/ephemeris.py` bu satırlarda nadir noktasını kullanıyor.
+Tablolar mikrofilmden OCR ile aktarılmış ve yanlış rakamlar içeriyor. İkisi, fotoğraftan bulunan konum tabloya uymayınca ortaya çıktı:
+
+- **AS15-M-0560:** Y koordinatı `1027.05` yerine `107.05`; konum 919 km kayıyor.
+- **AS17-M-0354:** nadir enlemi `-11.856` yerine `-11.656`; konum 6 km kayıyor.
+
+Her satır konumu iki ayrı biçimde veriyor. Bunlar Apollo 15'te 2072 satırın 81'inde, Apollo 17'de 1838 satırın 429'unda birbirini tutmuyor. `apollo_pose/ephemeris.py` bu satırlarda komşu karelerin yörüngesine uyan değeri seçiyor.
 
 ## Nasıl çalışıyor?
 
 1. **Güneş yönü.** Çekim saatinden hesaplanır. Aynı krater farklı ışıkta bambaşka göründüğü için arazi, fotoğrafın çekildiği andaki Güneş ile aydınlatılır.
 2. **Render.** Gölgeleme ve düşen gölgelere ek olarak dik yamaçlar daha parlak çizilir. Güneş yükselince gölgeler kaybolur ve geriye asıl bu parlaklık kalır.
-3. **Bölgesel arama.** Yaklaşık 3800 yön ve irtifa kombinasyonunun her biri, Ay'ın eğriliği hesaba katılarak haritaya izdüşürülür ve FFT ile tüm bölgede aranır.
+3. **Bölgesel arama.** Binlerce yön ve irtifa kombinasyonunun her biri, Ay'ın eğriliği hesaba katılarak haritaya izdüşürülür ve FFT ile tüm bölgede aranır.
 4. **İnce ayar.** Bulunan konumdan perspektif görüntü üretilir, krater gibi belirgin noktalar fotoğrafla eşleştirilir ve poz PnP + RANSAC + en küçük karelerle çözülür. Bu, artan çözünürlükte dört kez tekrarlanır.
 
-Kamera modeli Apollo 15 cihaz çekirdeğinden gelir: 76,054 mm odak uzaklığı, 73,774° görüş açısı ve radyal bozulma katsayıları.
+Odak uzaklığı, görüş açısı ve radyal bozulma her görevin kendi cihaz çekirdeğinden gelir (`apollo_pose/missions.py`).
 
 ## Kurulum ve kullanım
 
@@ -52,18 +59,22 @@ Kamera modeli Apollo 15 cihaz çekirdeğinden gelir: 76,054 mm odak uzaklığı,
 python -m venv .venv
 .venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
 pip install -e ".[test]"
-python scripts/download_data.py   # yaklaşık 530 MB
+python scripts/download_data.py                # Apollo 15, yaklaşık 530 MB
+python scripts/download_data.py --mission 17   # Apollo 17, yaklaşık 310 MB
 ```
 
 ```
 python -m apollo_pose data/raw/AS15-M-0410_MED.png --time 1971-07-31T02:11:11
+python -m apollo_pose data/raw/AS17-M-0694_MED.png --time 1972-12-12T16:53:20 --mission 17
 ```
 
 Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 
 | Komut | Ne yapar |
 |---|---|
-| `python scripts/evaluate.py` | Tüm kareleri çözer, bağımsız ölçümlerle karşılaştırır |
+| `python scripts/evaluate.py` | Geliştirme karelerini çözer, bağımsız ölçümlerle karşılaştırır |
+| `python scripts/evaluate.py --blind --out results/blind.json` | Apollo 15 kör testi |
+| `python scripts/evaluate.py --mission 17 --blind --out results/apollo17.json` | Apollo 17 kör testi |
 | `python scripts/evaluate.py --sun fixed` | Aynısını sabit harita ışığıyla yapar |
 | `python scripts/synthetic.py` | Cevabı bilinen sentetik fotoğraflarda hatayı ölçer |
 | `python scripts/report.py` | `results/README.md` dosyasını üretir |
@@ -74,14 +85,15 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 
 ## Sınırlar
 
-- Yalnızca 0-30° K, 0-45° D karosu ve bu karoya düşen 25 Apollo 15 karesi denendi. Kör test de aynı bölgeden; başka bölgeler ve görevler denenmedi.
-- Kör test karelerinde geçerli lazer ölçümü olmadığı için konumları yalnızca 1971 kaydı ve iç tutarlılıkla doğrulandı.
+- İki görev ve iki bölge denendi (0-30° K, 0-45° D ve 0-30° G, 135-180° D). Aranacak bölgenin karosu elle seçiliyor; tüm Ay'da arama yok.
+- Kutuplar desteklenmiyor, arazi modeli 60° enlemde bitiyor.
 - Çekim saati ve eğik karelerde yaklaşık kamera eğimi girdi olarak veriliyor.
-- Eğik karelerde belirsizlik daha yüksek. AS15-M-1415'te eşleşmelerin iki yarısı 470 m farklı konum veriyor; 0845'te menzil lazer ölçümünden 1,3 km farklı ve nedeni araştırılmadı.
+- Eğik karelerde belirsizlik daha yüksek. AS15-M-1415'te eşleşmelerin iki yarısı 470 m farklı konum veriyor; 0845'te menzil lazer ölçümünden 1,3 km farklı.
+- Engebeli arazide lazerle fark yüzlerce metreye çıkıyor. Olası neden lazerin kamera ekseninden 1-1,5° farklı bir noktaya bakması; ancak bu, kareler tek tek dışarıda bırakılarak sınandığında doğrulanamadı.
 - Hasselblad gibi elde çekilmiş fotoğraflar desteklenmiyor.
 
 ## Veri kaynakları
 
 - Fotoğraflar: NASA/JSC/Arizona State University, [Apollo Image Archive](https://apollo.im-ldi.com/). Bu depodaki küçük kopyalar [kullanım koşulları](https://apollo.im-ldi.com/ABOUT_SCANS/index.html#AcceptableUse) uyarınca eğitim ve araştırma amaçlıdır; MIT lisansı yalnızca kodu kapsar.
 - Arazi: [SLDEM2015](https://pgda.gsfc.nasa.gov/products/54), LOLA ve Kaguya ekipleri (Barker ve ark., 2016).
-- Yörünge: [Apollo 15 Photographic Ephemeris Support Data](https://doi.org/10.17189/1518445), NASA PDS.
+- Yörünge: [Apollo 15](https://doi.org/10.17189/1518445) ve Apollo 17 Photographic Ephemeris Support Data, NASA PDS.

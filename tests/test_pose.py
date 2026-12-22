@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
+from apollo_pose import ephemeris
 from apollo_pose.geometry import (Camera, enu, nadir_rotation, rotation_error_deg,
                                   sun_direction, to_llh, to_xyz)
 from apollo_pose.localize import Conic, Pose, localize, refine, solve
@@ -133,3 +134,25 @@ def test_conic_grid_in_both_hemispheres(lat_max, lon_min):
     up_heading = -np.degrees(np.arctan2(dx, -dy))        # grid up, east of north
     assert g.convergence(lon) == pytest.approx(up_heading, abs=.01)
     assert np.hypot(dx, dy) == pytest.approx(np.radians(.01) * 1737.4, rel=.03)
+
+
+@pytest.mark.parametrize("broken", ["xyz", "nadir"])
+def test_table_typos_are_resolved_from_neighbours(tmp_path, broken):
+    head = ["image_name", "utc_time_str", "selenographic_x", "selenographic_y",
+            "selenographic_z", "nadir_point", "spacecraft_radius", "spacecraft_altitude",
+            "laser_slant_range", "heading", "sigma_x", "sigma_y", "sigma_z"]
+    lines = [",".join(head)]
+    for i in range(7):
+        lat, lon = 10 + .3 * i, 20 - 1.2 * i
+        x, y, z = to_xyz(lat, lon, 110)
+        if i == 3 and broken == "xyz":
+            y -= 100
+        if i == 3 and broken == "nadir":
+            lat -= .2
+        lines.append(f'F{i},1971-07-31T00:{i // 2:02d}:{i % 2 * 24:02d},{x},{y},{z},"({lon},{lat})",'
+                     "1847.4,110,0,0,,,")
+    p = tmp_path / "table.csv"
+    p.write_text("\n".join(lines))
+    e = ephemeris.load(p)
+    assert [k for k, v in e.items() if v["table_error"]] == ["F3"]
+    assert np.linalg.norm(e["F3"]["C"] - to_xyz(10.9, 16.4, 110)) < .1
