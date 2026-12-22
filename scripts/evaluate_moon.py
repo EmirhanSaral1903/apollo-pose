@@ -53,13 +53,18 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("frames", nargs="*", help="like 15:1130; default: all 35")
+    ap.add_argument("--blind", action="store_true",
+                    help="frames of results/moon_blind_frames.json, global map only")
     ap.add_argument("--all", action="store_true", help="refine every candidate")
     ap.add_argument("--out", type=Path, default=Path("results/moon.json"))
     a = ap.parse_args()
     jobs = [(int(k), v) for k, v in (f.split(":") for f in a.frames)] or [
         (k, f) for k, m in MISSIONS.items() for f in (m.frames + " " + m.blind).split()]
+    if a.blind:
+        jobs = [(f["mission"], f["frame"])
+                for f in json.loads(Path("results/moon_blind_frames.json").read_text())]
     moon = Moon.load(RAW / GLOBAL_DEM)
-    detail = {k: [Terrain.load(RAW / MISSIONS[k].dem)] for k in {k for k, _ in jobs}}
+    detail = {k: [] if a.blind else [Terrain.load(RAW / MISSIONS[k].dem)] for k in {k for k, _ in jobs}}
     res = []
     for k, f in jobs:
         r = run(k, f, moon, detail[k], a.all)
