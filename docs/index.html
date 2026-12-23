@@ -115,7 +115,8 @@ $('#mix').oninput=e=>uni.mix_.value=+e.target.value;
 const fetchSet=k=>window.DATA?.[k]?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src=`data${k}.js`;e.onload=ok;e.onerror=no;document.head.append(e)});
 let want=0;
 async function mission(k,id){const moon=k=='ay';want=k;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==k));
- try{await Promise.all((moon?[15,17,'moon']:[k]).map(fetchSet))}catch{if(want==k)$('#info').innerHTML='<dt>Veri yüklenemedi, sayfayı yenileyin.</dt>';return}
+ const need=moon?[15,17,'moon']:[k];if(need.some(n=>!window.DATA?.[n]))$('#info').innerHTML='<dt>Fotoğraflar ve harita yükleniyor…</dt>';
+ try{await Promise.all(need.map(fetchSet))}catch{if(want==k)$('#info').innerHTML='<dt>Veri yüklenemedi, sayfayı yenileyin.</dt>';return}
  if(want!=k)return;
  marks.forEach(l=>{scene.remove(l);l.geometry.dispose();l.material.dispose()});tex.forEach(t=>t.dispose());uni.base.value?.dispose();ground.geometry.dispose();
  play=null;gu.show.value=0;rings.forEach(r=>r.visible=false);globe.visible=moon;ground.visible=!moon;$('#replay').hidden=$('#cap').hidden=!moon;
