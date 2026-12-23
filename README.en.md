@@ -6,7 +6,7 @@
 
 The program takes a photo and the time it was taken, searches **the whole Moon** between 60° south and 60° north, and returns latitude, longitude, altitude and viewing direction. It does this by matching the photo against LRO/Kaguya terrain rendered under the Sun direction at capture time. There is no position prior and no trained model. Without a GPU, it can also search a 1350 × 900 km region on the CPU.
 
-**[Live 3D demo →](https://emirhansaral1903.github.io/apollo-pose/)** (interface in Turkish) See Apollo 15 on the near side and [Apollo 17 on the far side](https://emirhansaral1903.github.io/apollo-pose/#17), how the photos sit on the terrain, and how the [whole-Moon search](https://emirhansaral1903.github.io/apollo-pose/#ay) finds the right place. The two photos it missed are there too.
+**[Live 3D demo →](https://emirhansaral1903.github.io/apollo-pose/?lang=en)** See Apollo 15 on the near side and [Apollo 17 on the far side](https://emirhansaral1903.github.io/apollo-pose/?lang=en#17), how the photos sit on the terrain, and how the [whole-Moon search](https://emirhansaral1903.github.io/apollo-pose/?lang=en#ay) finds the right place. The two photos it missed are there too.
 
 ![Photo, render from the recovered pose, and a checkerboard of the two](docs/overlay.jpg)
 
@@ -125,7 +125,7 @@ For tilted frames, give the approximate tilt (its direction is not needed): `--t
 | `python scripts/build_demo.py` | Generates the 3D viewer's data |
 | `pytest` | Tests; they need no downloaded data |
 
-**3D viewer:** the [live version](https://emirhansaral1903.github.io/apollo-pose/), or open `docs/index.html` locally in a browser (Three.js is loaded from the internet).
+**3D viewer:** the [live version](https://emirhansaral1903.github.io/apollo-pose/?lang=en), or open `docs/index.html` locally in a browser (Three.js is loaded from the internet).
 
 ## Limitations
 

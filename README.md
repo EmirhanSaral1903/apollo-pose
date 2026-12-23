@@ -8,7 +8,7 @@
 
 Program fotoğrafı ve çekim saatini alır, 60° güney ile 60° kuzey arasındaki **bütün Ay yüzeyini** arar ve enlem, boylam, irtifa ile bakış yönünü verir. GPU yoksa 1350 × 900 km'lik bir bölgeyi işlemciyle de arayabilir.
 
-**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/#17) görün; fotoğrafların araziye nasıl oturduğunu ya da [tüm Ay'da aramanın](https://emirhansaral1903.github.io/apollo-pose/#ay) doğru yeri nasıl bulduğunu izleyin. Bulunamayan iki kare de orada.
+**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/?lang=tr)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/?lang=tr#17) görün; fotoğrafların araziye nasıl oturduğunu ya da [tüm Ay'da aramanın](https://emirhansaral1903.github.io/apollo-pose/?lang=tr#ay) doğru yeri nasıl bulduğunu izleyin. Bulunamayan iki kare de orada.
 
 ![Fotoğraf, bulunan konumdan render ve dama tahtası karşılaştırması](docs/overlay.jpg)
 
@@ -127,7 +127,7 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 | `python scripts/build_demo.py` | 3B görüntüleyicinin verisini üretir |
 | `pytest` | Testler; indirilen veriye ihtiyaç duymaz |
 
-**3B görüntüleyici:** [canlı sürüm](https://emirhansaral1903.github.io/apollo-pose/) ya da yerelde `docs/index.html` dosyasını tarayıcıda açın (Three.js internetten yüklenir).
+**3B görüntüleyici:** [canlı sürüm](https://emirhansaral1903.github.io/apollo-pose/?lang=tr) ya da yerelde `docs/index.html` dosyasını tarayıcıda açın (Three.js internetten yüklenir).
 
 ## Sınırlar
 

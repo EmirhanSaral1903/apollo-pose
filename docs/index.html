@@ -2,13 +2,15 @@
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Apollo kamera konumları</title>
+<meta name="description" content="Where was the Apollo camera? Photos located on the Moon from terrain and sunlight alone.">
 <style>
 :root{color-scheme:dark}
 body{margin:0;background:#0b0c0f;color:#e8e6e1;font:15px/1.45 system-ui,sans-serif;overflow:hidden}
 canvas{position:fixed;inset:0}html{overflow:hidden}
 #panel{position:fixed;left:0;top:0;bottom:0;width:290px;background:#121419ee;border-right:1px solid #2a2d35;
  padding:18px;box-sizing:border-box;overflow:auto}
-h1{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;color:#a9a79f}
+h1{font-size:18px;margin:0 0 4px}
+#lang{float:right;background:none;border:1px solid #3a3e48;border-radius:4px;color:inherit;font:600 12px system-ui;padding:4px 8px;cursor:pointer}#lang:focus-visible{outline:2px solid #fff;outline-offset:2px}p{margin:0 0 12px;color:#a9a79f}
 #list{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
 #list button{padding:0;border:2px solid #2a2d35;background:none;border-radius:4px;cursor:pointer;color:inherit;font:12px system-ui}
 #list h2{grid-column:1/-1;font-size:14px;margin:6px 0 0}
@@ -29,20 +31,39 @@ label{display:block;color:#a9a79f}input[type=range]{width:100%;accent-color:#f0b
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
 "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head><body>
-<div id="panel"><h1>Apollo neredeydi?</h1>
-<div id="tabs" role="group" aria-label="Görev"><button data-m="15">Apollo 15<small>yakın yüz</small></button><button data-m="17">Apollo 17<small>arka yüz</small></button><button data-m="ay">Tüm Ay<small>arama</small></button></div>
+<div id="panel"><button id="lang"></button><h1 data-t="h1">Apollo neredeydi?</h1>
+<div id="tabs" role="group" aria-label="Görev" data-a="mission"><button data-m="15">Apollo 15<small data-t="near">yakın yüz</small></button><button data-m="17">Apollo 17<small data-t="far">arka yüz</small></button><button data-m="ay"><span data-t="moon">Tüm Ay</span><small data-t="search">arama</small></button></div>
 <p id="intro"></p>
 <dl id="info"></dl>
 <button class="act" id="fly">Kameranın gözünden bak</button>
-<button class="act alt" id="replay" hidden>Aramayı yeniden oynat</button>
-<label>Fotoğraf opaklığı<input type="range" id="mix" min="0" max="1" step=".01" value="1"></label>
+<button class="act alt" id="replay" data-t="replay" hidden>Aramayı yeniden oynat</button>
+<label><span data-t="mix">Fotoğraf opaklığı</span><input type="range" id="mix" min="0" max="1" step=".01" value="1"></label>
 <div id="list"></div>
-<p>Görüntüler: NASA/JSC/Arizona State University. Arazi: SLDEM2015 (LOLA/Kaguya).</p></div>
+<p data-t="credit">Görüntüler: NASA/JSC/Arizona State University. Arazi: SLDEM2015 (LOLA/Kaguya).</p></div>
 <div id="cap" role="status" hidden></div>
 <script type="module">
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const $=s=>document.querySelector(s);let D=null;const R0=1737.4,rad=Math.PI/180;
+const $=s=>document.querySelector(s);let D=null;
+const WORDS={tr:{title:'Apollo kamera konumları',h1:'Apollo neredeydi?',mission:'Görev',near:'yakın yüz',far:'arka yüz',moon:'Tüm Ay',search:'arama',replay:'Aramayı yeniden oynat',mix:'Fotoğraf opaklığı',
+ credit:'Görüntüler: NASA/JSC/Arizona State University. Arazi: SLDEM2015 (LOLA/Kaguya).',other:'English',
+ introMoon:'Program fotoğrafın nereden çekildiğini bilmeden, 60° güney ile 60° kuzey arasındaki bütün Ay yüzeyini arar. En benzer 30 yeri tek tek fotoğrafla karşılaştırır.',
+ intro:'Konumlar fotoğraftan ve çekim saatinden hesaplandı; eğik karelerde kameranın yaklaşık eğimi de verildi.',
+ close:'Bu kareyi yakından gör',fly:'Kameranın gözünden bak',back:'Genel görünüme dön',blindHead:'Kör test: yeni bölgeler',oldHead:'Önceki kareler',
+ loading:'Fotoğraflar ve harita yükleniyor…',failed:'Veri yüklenemedi, sayfayı yenileyin.',
+ cands:n=>`${n} aday yer`,testing:(i,n)=>`Aday ${i} / ${n} fotoğrafla karşılaştırılıyor`,found:n=>`Bulundu: ${n} noktası uyuşan tek yer`,none:'Güvenilir bir yer bulunamadı',
+ frame:'Kare',time:'Zaman (UTC)',place:'Konum',missing:'bulunamadı',nasa:'NASA kaydındaki yer',alt:'İrtifa',sun:'Güneş yüksekliği',tilt:'Kamera eğimi',vertical:'dik',matches:'Eşleşme',need:' (en az 60 gerekli)',diff:'NASA kaydına fark',area:'Aranan alan',areaV:'60° G – 60° K',rank:'Aday sırası',use:'Kullanım',test:'test',blind:'kör test',dev:'geliştirme',NS:'KG',EW:'DB'},
+en:{title:'Apollo camera positions',h1:'Where was Apollo?',mission:'Mission',near:'near side',far:'far side',moon:'Moon',search:'global search',replay:'Replay the search',mix:'Photo opacity',
+ credit:'Images: NASA/JSC/Arizona State University. Terrain: SLDEM2015 (LOLA/Kaguya).',other:'Türkçe',
+ introMoon:'Without knowing where the photo was taken, the program searches the whole Moon between 60° south and 60° north. It then compares the 30 most similar places with the photo, one by one.',
+ intro:'Positions were computed from the photo and its capture time; for tilted frames, the approximate camera tilt was also given.',
+ close:'See this frame up close',fly:'Look through the camera',back:'Back to the overview',blindHead:'Blind test: new regions',oldHead:'Earlier frames',
+ loading:'Loading the photos and the map…',failed:'The data could not be loaded. Please refresh the page.',
+ cands:n=>`${n} candidate places`,testing:(i,n)=>`Comparing candidate ${i} of ${n} with the photo`,found:n=>`Found: the only place that fits, with ${n} matching points`,none:'No reliable place found',
+ frame:'Frame',time:'Time (UTC)',place:'Position',missing:'not found',nasa:"NASA's position",alt:'Altitude',sun:'Sun elevation',tilt:'Camera tilt',vertical:'vertical',matches:'Matches',need:' (at least 60 needed)',diff:"Offset from NASA",area:'Area searched',areaV:'60° S – 60° N',rank:'Candidate rank',use:'Used for',test:'test',blind:'blind test',dev:'development',NS:'NS',EW:'EW'}};
+// ?lang=en or ?lang=tr wins, then the last choice, then the browser's language.
+const stored=()=>{try{return localStorage.lang}catch{}};
+let lang=[new URLSearchParams(location.search).get('lang'),stored(),navigator.language?.slice(0,2)=='tr'?'tr':'en'].find(l=>WORDS[l]),W=WORDS[lang];const R0=1737.4,rad=Math.PI/180;
 const pos=(la,lo,h)=>{const r=R0+h;return new T.Vector3(r*Math.cos(la*rad)*Math.cos(lo*rad),r*Math.cos(la*rad)*Math.sin(lo*rad),r*Math.sin(la*rad))};
 const ren=new T.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(ren.domElement);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(45,1,2,16000);
@@ -88,8 +109,8 @@ function search(){const f=D.frames[cur];rings.forEach((r,i)=>{const c=f.cands[i]
 function step(){const {s,f}=play,t=performance.now()-s-900,n=f.cands.length,t1=n*APPEAR+500,at=Math.floor((t-t1)/TEST),end=t1+n*TEST+500;
  rings.forEach((r,i)=>{if(i>=n)return;r.visible=t>i*APPEAR&&!(play.flown&&i==f.win&&t>end+1500);const win=i==f.win&&at>=i,out=at>i&&!win;
   r.material.color.set(win?0xf0b54a:at==i?0xffffff:out?0xb5534a:0x9cc4ff);r.material.opacity=out?.5:1;r.scale.setScalar(win?1.9:at==i?1.6:1)});
- if(t<t1)say(`${n} aday yer`);else if(at<n)say(`Aday ${at+1} / ${n} fotoğrafla karşılaştırılıyor`);
- else say(f.ok?`Bulundu: ${f.inliers} noktası uyuşan tek yer`:'Güvenilir bir yer bulunamadı');
+ if(t<t1)say(W.cands(n));else if(at<n)say(W.testing(at+1,n));
+ else say(f.ok?W.found(f.inliers):W.none);
  if(f.ok&&t>end){if(!play.flown){play.flown=true;const la=f.cands[f.win][0],lo=f.cands[f.win][1];go(pos(la-14,lo,1050),pos(la,lo,0),new T.Vector3(0,0,1),1500)}
   gu.show.value=Math.min((t-end)/1500,1)}}
 const outline=f=>{const M=f.R,C=new T.Vector3(...f.C),L=22,v=[],k=.5/f.f;
@@ -98,39 +119,44 @@ const outline=f=>{const M=f.R,C=new T.Vector3(...f.C),L=22,v=[],k=.5/f.f;
  const l=new T.LineSegments(new T.BufferGeometry().setFromPoints(v),new T.LineBasicMaterial({color:0x8a93a6}));return l};
 let marks=[],tex=[];
 let cur=0,anim=null;const inside=()=>'in' in document.querySelector('#fly').dataset;
-const nf=(x,d)=>x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const nf=(x,d)=>x.toLocaleString(lang=='tr'?'tr-TR':'en-GB',{minimumFractionDigits:d,maximumFractionDigits:d});
 function pick(i){cur=i;const f=D.frames[i];uni.photo.value=tex[i];if(f.R){uni.Rm.value.set(...f.R.flat());uni.C.value.set(...f.C)}uni.f.value=f.f;$('#fly').hidden=!!f.far;
  marks.forEach((l,j)=>l.material.color.set(j==i?0xf0b54a:0x9cc4ff));
  document.querySelectorAll('#list button').forEach((b,j)=>b.setAttribute('aria-pressed',j==i));
- const at=(p,d)=>nf(Math.abs(p[0]),d)+'° '+(p[0]>=0?'K':'G')+', '+nf(Math.abs(p[1]),d)+'° '+(p[1]>=0?'D':'B');
- $('#info').innerHTML=[['Kare',f.id],['Zaman (UTC)',f.time.replace('T',' ')],...(f.R?[['Konum',at(f.llh,3)],['İrtifa',nf(f.llh[2],2)+' km']]:[['Konum','bulunamadı'],['NASA kaydındaki yer',at(f.ref,1)]]),['Güneş yüksekliği',f.sun+'°'],['Kamera eğimi',f.tilt?'~'+f.tilt+'°':'dik'],['Eşleşme',f.inliers+(f.R?'':' (en az 60 gerekli)')],...(f.R?[['NASA kaydına fark',nf(f.eph,2)+' km']]:[]),...(D.moon?[['Aranan alan','60° G – 60° K'],['Aday sırası',f.ok?f.win+1+' / '+f.cands.length:'–']]:[]),['Kullanım',f.blind?(D.moon&&!f.new?'test':'kör test'):'geliştirme']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');if(D.moon)search()}
+ info();if(D.moon)search()}
+function info(){const f=D.frames[cur],at=(p,d)=>nf(Math.abs(p[0]),d)+'° '+W.NS[+(p[0]<0)]+', '+nf(Math.abs(p[1]),d)+'° '+W.EW[+(p[1]<0)];
+ $('#info').innerHTML=[[W.frame,f.id],[W.time,f.time.replace('T',' ')],...(f.R?[[W.place,at(f.llh,3)],[W.alt,nf(f.llh[2],2)+' km']]:[[W.place,W.missing],[W.nasa,at(f.ref,1)]]),[W.sun,f.sun+'°'],[W.tilt,f.tilt?'~'+f.tilt+'°':W.vertical],[W.matches,f.inliers+(f.R?'':W.need)],...(f.R?[[W.diff,nf(f.eph,2)+' km']]:[]),...(D.moon?[[W.area,W.areaV],[W.rank,f.ok?f.win+1+' / '+f.cands.length:'–']]:[]),[W.use,f.blind?(D.moon&&!f.new?W.test:W.blind):W.dev]].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}
+// Every visible text that is not redrawn on its own.
+function words(){W=WORDS[lang];document.documentElement.lang=lang;document.title=W.title;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=W[e.dataset.t]);document.querySelectorAll('[data-a]').forEach(e=>e.setAttribute('aria-label',W[e.dataset.a]));
+ $('#lang').textContent=W.other;$('#lang').lang=lang=='tr'?'en':'tr';const moon=want=='ay';$('#intro').textContent=moon?W.introMoon:W.intro;$('#fly').textContent=moon?W.close:inside()?W.back:W.fly}
+$('#lang').onclick=()=>{const busy=$('#info').textContent==W.loading;lang=lang=='tr'?'en':'tr';try{localStorage.lang=lang}catch{}
+ const u=new URL(location);u.searchParams.set('lang',lang);history.replaceState(null,'',u);words();if(D?.frames&&!busy)info();else $('#info').innerHTML=`<dt>${W.loading}</dt>`}
 function go(p,t,up,ms=900){anim={ms:calm?1:ms,s:performance.now(),p0:cam.position.clone(),t0:ctl.target.clone(),u0:cam.up.clone(),p,t,up}}
 const home=()=>[pos(D.box[0]-28,D.box[2]+20,1050),pos(D.box[0]-14,D.box[2]+21,0)];
 function overview(){go(...home(),new T.Vector3(0,0,1))}
 $('#replay').onclick=search;
-$('#fly').onclick=()=>{const f=D.frames[cur];if(D.moon){mission(+f.id.slice(2,4),f.id);return}if($('#fly').dataset.in){delete $('#fly').dataset.in;$('#fly').textContent='Kameranın gözünden bak';overview();return}
- $('#fly').dataset.in=1;$('#fly').textContent='Genel görünüme dön';const C=new T.Vector3(...f.C),z=new T.Vector3(...f.R[2]),y=new T.Vector3(...f.R[1]);go(C.clone().addScaledVector(z,-60),C.clone().addScaledVector(z,110),y.negate())};
+$('#fly').onclick=()=>{const f=D.frames[cur];if(D.moon){mission(+f.id.slice(2,4),f.id);return}if($('#fly').dataset.in){delete $('#fly').dataset.in;$('#fly').textContent=W.fly;overview();return}
+ $('#fly').dataset.in=1;$('#fly').textContent=W.back;const C=new T.Vector3(...f.C),z=new T.Vector3(...f.R[2]),y=new T.Vector3(...f.R[1]);go(C.clone().addScaledVector(z,-60),C.clone().addScaledVector(z,110),y.negate())};
 $('#mix').oninput=e=>uni.mix_.value=+e.target.value;
 // Each mission's data is a script, so the page also works from the local disk.
 const fetchSet=k=>window.DATA?.[k]?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src=`data${k}.js`;e.onload=ok;e.onerror=no;document.head.append(e)});
 let want=0;
 async function mission(k,id){const moon=k=='ay';want=k;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m==k));
- const need=moon?[15,17,'moon']:[k];if(need.some(n=>!window.DATA?.[n]))$('#info').innerHTML='<dt>Fotoğraflar ve harita yükleniyor…</dt>';
- try{await Promise.all(need.map(fetchSet))}catch{if(want==k)$('#info').innerHTML='<dt>Veri yüklenemedi, sayfayı yenileyin.</dt>';return}
+ const need=moon?[15,17,'moon']:[k];if(need.some(n=>!window.DATA?.[n]))$('#info').innerHTML=`<dt>${W.loading}</dt>`;
+ try{await Promise.all(need.map(fetchSet))}catch{if(want==k)$('#info').innerHTML=`<dt>${W.failed}</dt>`;return}
  if(want!=k)return;
  marks.forEach(l=>{scene.remove(l);l.geometry.dispose();l.material.dispose()});tex.forEach(t=>t.dispose());uni.base.value?.dispose();ground.geometry.dispose();
  play=null;gu.show.value=0;rings.forEach(r=>r.visible=false);globe.visible=moon;ground.visible=!moon;$('#replay').hidden=$('#cap').hidden=!moon;
- $('#intro').textContent=moon?'Program fotoğrafın nereden çekildiğini bilmeden, 60° güney ile 60° kuzey arasındaki bütün Ay yüzeyini arar. En benzer 30 yeri tek tek fotoğrafla karşılaştırır.':'Konumlar fotoğraftan ve çekim saatinden hesaplandı; eğik karelerde kameranın yaklaşık eğimi de verildi.';
  if(moon){const all=[...window.DATA[15].frames,...window.DATA[17].frames];D={moon:true,frames:window.DATA.moon.frames.flatMap(m=>{const b=all.find(f=>f.id==m.id);return b?[{...b,...m}]:m.img?[{...m,far:true}]:[]})};gu.base.value??=load(window.DATA.moon.texture)}
  else{D=window.DATA[k];ground.geometry=terrain(D);uni.base.value=load(D.texture)}tex=D.frames.map(f=>load(f.img));
  marks=moon?[]:D.frames.map(f=>{const l=outline(f);scene.add(l);return l});
- delete $('#fly').dataset.in;$('#fly').textContent=moon?'Bu kareyi yakından gör':'Kameranın gözünden bak';$('#list').replaceChildren();
- D.frames.forEach((f,i)=>{if(moon&&(!i||f.new!=D.frames[i-1].new)){const h=document.createElement('h2');h.textContent=f.new?'Kör test: yeni bölgeler':'Önceki kareler';$('#list').append(h)}
+ delete $('#fly').dataset.in;words();$('#list').replaceChildren();
+ D.frames.forEach((f,i)=>{if(moon&&(!i||f.new!=D.frames[i-1].new)){const h=document.createElement('h2');h.dataset.t=f.new?'blindHead':'oldHead';h.textContent=W[h.dataset.t];$('#list').append(h)}
   const b=document.createElement('button');b.title=f.id;b.innerHTML=`<img alt="" src="${f.img}">${f.id.slice(7)}`;b.onclick=()=>{pick(i);if(inside()){delete $('#fly').dataset.in;$('#fly').click()}};$('#list').append(b)});
  cam.up.set(0,0,1);pick(Math.max(D.frames.findIndex(f=>f.id==id),0));
- if(moon){cam.position.copy(anim.p);ctl.target.set(0,0,0)}else{const [p,t]=home();cam.position.copy(p);ctl.target.copy(t)}anim=null;if(id&&!moon)$('#fly').click();history.replaceState(null,'','#'+k)}
+ if(moon){cam.position.copy(anim.p);ctl.target.set(0,0,0)}else{const [p,t]=home();cam.position.copy(p);ctl.target.copy(t)}anim=null;if(id&&!moon)$('#fly').click();history.replaceState(null,'',location.search+'#'+k)}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>mission(+b.dataset.m||'ay'));
 function size(){const w=innerWidth,h=innerHeight,small=w<=700,pw=small?0:290;ren.setSize(w,h);cam.aspect=w/h;cam.setViewOffset(w,h,-pw/2,small?h*.21:0,w,h);cam.updateProjectionMatrix()}
-addEventListener('resize',size);size();mission(location.hash=='#17'?17:location.hash=='#ay'?'ay':15);
+addEventListener('resize',size);size();words();mission(location.hash=='#17'?17:location.hash=='#ay'?'ay':15);
 ren.setAnimationLoop(()=>{marks.forEach(l=>l.visible=!inside());if(play)step();if(anim){const k=Math.min((performance.now()-anim.s)/anim.ms,1),s=k*k*(3-2*k);cam.position.lerpVectors(anim.p0,anim.p,s);ctl.target.lerpVectors(anim.t0,anim.t,s);cam.up.lerpVectors(anim.u0,anim.up,s).normalize();if(k==1)anim=null;cam.lookAt(ctl.target)}else ctl.update();ren.render(scene,cam)});
 </script></body></html>
