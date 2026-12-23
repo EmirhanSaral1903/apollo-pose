@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from apollo_pose import ephemeris
-from apollo_pose.geometry import enu
+from apollo_pose.geometry import enu, sun_direction
 from apollo_pose.missions import MISSIONS
 
 RES = Path("results")
@@ -78,16 +78,29 @@ if a17:
     lines += section("Apollo 17 blind test, lunar far side", a17,
                      "Ten frames drawn at random (seed 1972) from 15 candidates in 0-30° S, 135-180° E, "
                      "solved with the method frozen at commit 5e78c68.", "AS17")
-moon = read("moon.json")
-if moon:
-    lines += ["", "## Whole-Moon search, 60° S to 60° N", "",
-              "No hint of the region. Rank: place of the true position among the search candidates. "
+for name, title, note in (
+        ("moon_blind.json", "Whole-Moon blind test, 60° S to 60° N",
+         "Twenty frames in regions never used before, drawn at random (seed 2026) by "
+         "`scripts/draw_moon_blind.py`. Frames and rules were fixed in commit eb50dfd, before any of "
+         "them was downloaded; the method is the one frozen at commit e4c92a7. "
+         "The run was cut by a computer shutdown after 15 frames; the last five were solved afterwards "
+         "with the same code."),
+        ("moon.json", "Whole-Moon search on the earlier frames", "No hint of the region.")):
+    moon = read(name)
+    if not moon:
+        continue
+    lines += ["", f"## {title}", "",
+              note + " Rank: place of the true position among the search candidates. "
               "Wrong: most matches reached by any candidate in a wrong place (60 are needed).", "",
-              "| Frame | Tilt | Rank | Matches | Wrong | NASA orbit (km) | Time (s) |",
-              "|---|---|---|---|---|---|---|"]
+              "| Frame | NASA latitude | NASA longitude | Sun | Tilt | Rank | Matches | Wrong "
+              "| NASA orbit (km) | Time (s) |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
     for r in moon:
+        key = f"{MISSIONS[r['mission']].prefix}-M-{r['frame']}"
+        up = enu(*r["ref"])[2] @ sun_direction(eph[key]["time"])
         d = f"{np.linalg.norm(r['diff_enu_km']):.2f}" if r["ok"] else "not found"
-        lines.append(f"| AS{r['mission']}-M-{r['frame']} | {r['tilt']}° | {r['rank'] or '–'} | "
+        lines.append(f"| {key} | {r['ref'][0]:.1f} | {r['ref'][1]:.1f} | "
+                     f"{np.degrees(np.arcsin(up)):.0f}° | {r['tilt']}° | {r['rank'] or '–'} | "
                      f"{r['inliers']} | {r['best_wrong_inliers']} | {d} | {r['seconds']:.0f} |")
     ok = [np.linalg.norm(r["diff_enu_km"]) for r in moon if r["ok"]]
     lines += ["", f"- Located: {len(ok)}/{len(moon)}, of which within 5 km of the NASA orbit: "

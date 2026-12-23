@@ -6,7 +6,7 @@
 
 Program fotoğrafı ve çekim saatini alır, 60° güney ile 60° kuzey arasındaki **bütün Ay yüzeyini** arar ve enlem, boylam, irtifa ile bakış yönünü verir. GPU yoksa 1350 × 900 km'lik bir bölgeyi işlemciyle de arayabilir.
 
-**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/#17) görün; fotoğrafların araziye nasıl oturduğunu ya da [tüm Ay'da aramanın](https://emirhansaral1903.github.io/apollo-pose/#ay) doğru yeri nasıl bulduğunu izleyin.
+**[Canlı 3B demo →](https://emirhansaral1903.github.io/apollo-pose/)** Apollo 15'i yakın yüzde, [Apollo 17'yi arka yüzde](https://emirhansaral1903.github.io/apollo-pose/#17) görün; fotoğrafların araziye nasıl oturduğunu ya da [tüm Ay'da aramanın](https://emirhansaral1903.github.io/apollo-pose/#ay) doğru yeri nasıl bulduğunu izleyin. Bulunamayan iki kare de orada.
 
 ![Fotoğraf, bulunan konumdan render ve dama tahtası karşılaştırması](docs/overlay.jpg)
 
@@ -14,22 +14,40 @@ Program fotoğrafı ve çekim saatini alır, 60° güney ile 60° kuzey arasınd
 
 ## Sonuçlar
 
-### Tüm Ay'da arama
+### Tüm Ay'da arama: kör test
 
-Hangi bölgeye bakılacağı söylenmeden, 60° G - 60° K arasında (Ay yüzeyinin %87'si) aranan dik kareler:
+Ay'ın dört bir yanından, daha önce hiç kullanılmamış bölgelerde çekilmiş 20 dik kare. Program hangi bölgeye bakacağını bilmeden 60° G - 60° K arasını (Ay yüzeyinin %87'si) aradı:
+
+| | Apollo 15 | Apollo 17 | Toplam |
+|---|---|---|---|
+| Doğru bulunan | 10 / 10 | 9 / 10 | **19 / 20** |
+| Yanlış yeri "bulundu" diye bildirme | 0 | 0 | **0** |
+| Doğru yerin 30 aday içindeki sırası | hep 1. | hep 1. | |
+| Uyuşan nokta sayısı (eşik 60) | 69-845 | 62-514 | |
+| NASA yörünge kaydıyla fark | 1,2-4,8 km | 2,1-3,1 km | |
+| Eşleşmelerin iki yarısından çıkan konumların farkı (medyan / en kötü) | | | 167 / 649 m |
+
+Kare başına süre dizüstü RTX 4060 ile 36-309 saniye, medyan 89 saniye.
+
+- **Kurallar önceden sabitlendi.** Yöntem `e4c92a7`'de donduruldu. Seçim kuralı ve kareler, fotoğraflar indirilmeden `eb50dfd`'de kaydedildi. Kareler sabit tohumla, her görevde boylama göre 10 gruptan birer tane çekildi.
+- **Bulunamayan kare:** AS17-M-1479, Krizler Denizi'nin neredeyse dümdüz tabanında çekilmiş. Doğru yer 30 adayın arasına giremedi ve program "bulunamadı" dedi. Sonradan yapılan bir incelemede, NASA'nın verdiği yerden başlatıldığında 62 eşleşmeyle doğru konuma ulaştı; yani kareyi kaçıran, arama aşaması. Bu inceleme sonucu değiştirmez, kare bulunamadı sayılır.
+- **Sınıra yakın kareler:** Dört karede (1098, 1614, 0136 ve 2034) eşleşme sayısı 62-74, yani eşiğin hemen üstünde. Hepsinde Güneş 64° ve üzerinde; gölgeler kaybolunca arazi zor tanınıyor. Bu sonuçlar kırılgan: 2034 kendi bulunan konumundan yeniden çözülünce 57 eşleşmede kalıyor.
+- **En büyük fark:** AS15-M-0136 NASA kaydından 4,8 km uzakta, neredeyse tamamen kuzey yönünde. Eşleşmelerin iki yarısı ise birbirinden yalnızca 193 m farklı konum veriyor. Bu yüzden farkın çoğu muhtemelen 1971 kaydından geliyor, ama bağımsız bir ölçümle doğrulanmadı.
+
+### Tüm Ay'da arama: önceki kareler
+
+Bölge içi aramada daha önce çözülmüş 35 kare, bu kez bölge ipucu olmadan. Yeni bir kör test değildir.
 
 | | Apollo 15 geliştirme | Apollo 15 test | Apollo 17 test (arka yüz) |
 |---|---|---|---|
-| Doğru bulunan | 12 / 12 | **7 / 7** | **7 / 7** |
-| Doğru yerin 30 aday içindeki sırası | 1. (birinde 2.) | hep 1. | hep 1. |
-| Uyuşan nokta sayısı (eşik 60) | 90-487 | 100-296 | 395-838 |
-| NASA yörünge kaydıyla fark | 1,1-2,0 km | 1,3-2,7 km | 1,8-2,9 km |
+| Doğru bulunan, dik kareler | 12 / 12 | 7 / 7 | 7 / 7 |
+| Doğru bulunan, eğik kareler (7-40°) | 3 / 3 | 2 / 3 | 3 / 3 |
+| Uyuşan nokta sayısı (eşik 60) | 65-487 | 100-296 | 348-838 |
+| NASA yörünge kaydıyla fark | 0,7-2,0 km | 1,1-2,7 km | 1,2-2,9 km |
 
-Doğru yer dışında denenen 754 adayın hiçbiri başka bir yerde tutarlı çözüm üretmedi. Kare başına süre dizüstü RTX 4060 ile çoğunlukla 1 dakika civarında.
+Bulunamayan eğik kare yine AS15-M-2570: program doğru yere ulaştı, ama 54 eşleşmeyle eşiğin altında kaldığı için sonucu reddetti. Eğik karelerde daha sık bir arama ızgarası kullanılıyor ve kare başına süre 9-18 dakikaya çıkıyor.
 
-Arama ızgarası yalnızca Apollo 15 geliştirme karelerine bakılarak seçildi ve test kareleri çözülmeden donduruldu (`e4c92a7`). Test kareleri bölge içi aramada daha önce çözüldüğü için bu, yeni bir kör test değildir. Yanlış adaylar yalnızca küresel haritayla (237 m/piksel) elenir; bölgenin ayrıntılı haritası varsa kazanan konum onunla inceltilir.
-
-**Eğik kareler:** 9 eğik karenin tüm Ay testi sürüyor. Hızlı ızgara 25° eğik iki geliştirme karesini kaçırdığı için bunlarda daha sık bir ızgara kullanılıyor (kare başına 8-10 dakika).
+İki testin 55 karesinde toplam 1650 aday denendi; yanlış yerdeki adayların hiçbiri tutarlı bir çözüm üretmedi. Arama ızgarası yalnızca Apollo 15 geliştirme karelerine bakılarak seçildi. Yanlış adaylar yalnızca küresel haritayla (237 m/piksel) elenir; bölgenin ayrıntılı haritası varsa kazanan konum onunla inceltilir. Kör testte ayrıntılı harita kullanılmadı.
 
 ### Bölge içinde arama
 
@@ -100,7 +118,8 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 | `python scripts/evaluate.py --blind --out results/blind.json` | Apollo 15 kör testi |
 | `python scripts/evaluate.py --mission 17 --blind --out results/apollo17.json` | Apollo 17 kör testi |
 | `python scripts/evaluate.py --sun fixed` | Aynısını sabit harita ışığıyla yapar |
-| `python scripts/evaluate_moon.py --all` | Kareleri bölge ipucu olmadan tüm Ay'da arar |
+| `python scripts/evaluate_moon.py --all` | Önceki kareleri bölge ipucu olmadan tüm Ay'da arar |
+| `python scripts/evaluate_moon.py --blind --all --out results/moon_blind.json` | Tüm Ay kör testi (önce `download_data.py --moon-blind`, 285 MB) |
 | `python scripts/synthetic.py` | Cevabı bilinen sentetik fotoğraflarda hatayı ölçer |
 | `python scripts/report.py` | `results/README.md` dosyasını üretir |
 | `python scripts/build_demo.py` | 3B görüntüleyicinin verisini üretir |
@@ -110,7 +129,8 @@ Eğik karelerde yaklaşık eğimi verin (yönü gerekmez): `--tilt 25`
 
 ## Sınırlar
 
-- Denenen fotoğraflar iki görevden ve iki bölgeden (0-30° K, 0-45° D ve 0-30° G, 135-180° D). Arama tüm Ay'da yapılsa da başka bölgelerde çekilmiş karelerle sınanmadı.
+- Denenen fotoğraflar yalnızca iki görevden. Apollo yörüngeleri ekvatora yakın olduğu için kareler 28° K ile 21° G arasında; daha yüksek enlemler aransa da oralarda çekilmiş kare denenmedi.
+- Düz ve kabartısız denizlerde kare bulunamayabilir. Güneş 60°'nin üzerindeyken eşleşme sayısı eşiğe yaklaşıyor.
 - Kutuplar desteklenmiyor, arazi modeli 60° enlemde bitiyor.
 - Çekim saati, görevin irtifa aralığı ve eğik karelerde yaklaşık kamera eğimi girdi olarak veriliyor.
 - Eğik karelerde belirsizlik daha yüksek. AS15-M-1415'te eşleşmelerin iki yarısı 470 m farklı konum veriyor; 0845'te menzil lazer ölçümünden 1,3 km farklı.

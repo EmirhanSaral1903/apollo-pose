@@ -62,7 +62,8 @@ if __name__ == "__main__":
         (k, f) for k, m in MISSIONS.items() for f in (m.frames + " " + m.blind).split()]
     if a.blind:
         jobs = [(f["mission"], f["frame"])
-                for f in json.loads(Path("results/moon_blind_frames.json").read_text())]
+                for f in json.loads(Path("results/moon_blind_frames.json").read_text())
+                if not a.frames or f"{f['mission']}:{f['frame']}" in a.frames]
     moon = Moon.load(RAW / GLOBAL_DEM)
     detail = {k: [] if a.blind else [Terrain.load(RAW / MISSIONS[k].dem)] for k in {k for k, _ in jobs}}
     res = []

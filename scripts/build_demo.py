@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 
 from apollo_pose import ephemeris
-from apollo_pose.geometry import MOON_R, sun_direction
+from apollo_pose.geometry import MOON_R, enu, sun_direction
 from apollo_pose.localize import load_photo
 from apollo_pose.missions import MISSIONS
 from apollo_pose.moon import GLOBAL_DEM, Moon
@@ -64,7 +64,11 @@ def build(mission):
 
 def build_moon():
     """Globe texture and, per frame, every candidate of the whole-Moon search."""
-    res = json.loads((Path("results") / "moon.json").read_text())
+    res = [dict(r, new=new) for name, new in (("moon_blind.json", True), ("moon.json", False))
+           for r in json.loads((Path("results") / name).read_text())]
+    # Frames with a close-up view already have their photo in data15.js or data17.js.
+    close = {(k, r["frame"]) for k, (names, _) in SETS.items() for name in names
+             for r in json.loads((Path("results") / name).read_text()) if r["ok"]}
     dn = Moon.load(RAW / GLOBAL_DEM).levels[64]
     h = cv2.resize(np.asarray(dn, np.float32) * 0.5e-3, (5760, 1920), interpolation=cv2.INTER_AREA)
     t = Terrain(h, 60.0, -180.0, 16)
@@ -81,11 +85,18 @@ def build_moon():
         key = f"{m.prefix}-M-{r['frame']}"
         when = ephemeris.load(RAW / m.ephemeris)[key]["time"]
         n = [c[2] for c in r["candidates"]]
-        f = dict(id=key, sunv=np.round(sun_direction(when), 5).tolist(), ok=r["ok"],
-                 win=int(np.argmax(n)) if r["ok"] else -1, cands=r["candidates"])
+        sun = sun_direction(when)
+        f = dict(id=key, sunv=np.round(sun, 5).tolist(), ok=r["ok"], new=r["new"],
+                 win=int(np.argmax(n)) if r["ok"] else -1, cands=r["candidates"],
+                 ref=np.round(r["ref"], 2).tolist(), inliers=max(n))
+        if (r["mission"], r["frame"]) not in close:
+            photo, cam = load_photo(RAW / f"{key}_MED.png", 512, m)
+            f.update(img=jpg(photo, 72), f=cam.f / cam.w, tilt=r["tilt"],
+                     time=when.isoformat()[:19], blind=True,
+                     sun=round(float(np.degrees(np.arcsin(enu(*r["ref"])[2] @ sun)))))
         if r["ok"]:
             f.update(R=np.round(r["R"], 7).tolist(), C=np.round(r["C"], 3).tolist(),
-                     llh=np.round(r["llh"], 4).tolist(), inliers=max(n),
+                     llh=np.round(r["llh"], 4).tolist(),
                      eph=float(np.linalg.norm(r["diff_enu_km"])))
         frames.append(f)
     out = DOCS / "datamoon.js"
