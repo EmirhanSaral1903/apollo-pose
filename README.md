@@ -1,5 +1,7 @@
 # apollo-pose
 
+**Türkçe** | [English](README.en.md)
+
 **Tek bir Apollo 15 veya 17 fotoğrafından, kameranın Ay yörüngesinde tam olarak nerede olduğunu bulur.**
 
 *Recovers the 3D position and orientation of the Apollo 15 and 17 Metric Cameras from a single photo, by matching it against LRO/Kaguya terrain rendered under the Sun direction at capture time. No position prior, no trained model.*

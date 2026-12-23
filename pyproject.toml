@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "apollo-pose"
-version = "0.1.0"
+version = "1.0.0"
 description = "Recover where an Apollo orbital camera was from a single photo"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "opencv-python-headless", "rasterio", "matplotlib"]
